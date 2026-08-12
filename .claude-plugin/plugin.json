@@ -1,0 +1,22 @@
+{
+  "name": "pixel-art",
+  "description": "Lets Claude draw pixel art directly: sprites, icons, tilesets and animated GIFs, authored as text and rendered with a zero-dependency Python toolkit.",
+  "version": "1.0.0",
+  "author": {
+    "name": "itadan2-lgtm",
+    "url": "https://github.com/itadan2-lgtm/CLaude-code"
+  },
+  "homepage": "https://github.com/itadan2-lgtm/CLaude-code",
+  "repository": "https://github.com/itadan2-lgtm/CLaude-code",
+  "license": "MIT",
+  "keywords": [
+    "pixel-art",
+    "sprite",
+    "8-bit",
+    "16-bit",
+    "gamedev",
+    "animation",
+    "gif",
+    "sprite-sheet"
+  ]
+}

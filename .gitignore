@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Rendered output sits next to its .pxa source by default. The examples and the
+# images used by the README are committed deliberately; everything else is not.
+*.png
+*.gif
+!docs/images/*.png
+!docs/images/*.gif

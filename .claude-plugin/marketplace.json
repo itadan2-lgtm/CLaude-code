@@ -1,0 +1,18 @@
+{
+  "name": "pixel-art-marketplace",
+  "owner": {
+    "name": "itadan2-lgtm",
+    "url": "https://github.com/itadan2-lgtm/CLaude-code"
+  },
+  "metadata": {
+    "description": "Pixel art authoring for Claude Code",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "pixel-art",
+      "source": "./",
+      "description": "Draw pixel art, sprites and animated GIFs directly from a prompt."
+    }
+  ]
+}
