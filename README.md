@@ -115,6 +115,9 @@ PIXELART=skills/pixel-art/scripts/pixelart.py
 
 python3 $PIXELART new sprite.pxa --size 16x16 --palette sweetie16
 python3 $PIXELART check sprite.pxa            # validate, with row/column errors
+python3 $PIXELART patch sprite.pxa --at 21,24 --rows "kk,wk"   # local edit
+python3 $PIXELART extract sprite.pxa -o parts/face.pxa --at 16,7 --size 16x19
+python3 $PIXELART mirror sprite.pxa --source left
 python3 $PIXELART preview sprite.pxa --guides # colour preview in the terminal
 python3 $PIXELART render sprite.pxa -o out.png --scale 12
 python3 $PIXELART animate sprite.pxa -o out.gif
@@ -126,6 +129,12 @@ python3 $PIXELART palettes
 
 Highlights:
 
+- **`patch` edits in place.** Revising a sprite means changing the pixels you
+  meant to change, not regenerating the whole thing. Blocks can come from
+  literal rows, a fill, or another `.pxa` file — and `--from` merges palettes
+  **by colour**, so a part drawn anywhere drops into any sprite.
+- **`extract` saves a region as a reusable part**, with a minimal palette. Draw
+  a good face once; stamp it forever.
 - **Nearest-neighbour scaling only.** Pixel art is never smoothed.
 - **`--guides`** overlays a numbered grid so you can count cells and land an edit
   on an exact coordinate:
@@ -154,12 +163,13 @@ skills/pixel-art/
     format.md           the .pxa grammar and full CLI reference
     technique.md        silhouette, shading, jaggies, animation
     palettes.md         choosing and building a palette
+  parts/                reusable components, stamped by colour
   scripts/
     pixelart.py         the CLI
     pxlib/              png, gif, pxa, render, preview, quantize, palettes
   examples/             heart.pxa, mushroom.pxa, slime.pxa, coin.pxa
 commands/pixel-art.md   the /pixel-art slash command
-tests/                  47 tests, standard library only
+tests/                  67 tests, standard library only
 ```
 
 ## Tests

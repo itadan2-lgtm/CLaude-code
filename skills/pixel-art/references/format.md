@@ -199,6 +199,70 @@ pixelart.py sheet sprite.pxa -o sheet.png --columns 4 --padding 2 --json
 The JSON gives `frameWidth`, `frameHeight` and per-frame `x`/`y`/`w`/`h`/`delay`,
 which is what a game engine needs to slice the sheet.
 
+### `patch`
+
+Edits part of a sprite in place. This is how you revise — never redraw a whole
+sprite to change a few pixels.
+
+```bash
+pixelart.py patch sprite.pxa --at 21,24 --rows "kk,wk"
+pixelart.py patch sprite.pxa --at 17,10 --from parts/face-vampire.pxa --outline k
+pixelart.py patch sprite.pxa --at 4,4 --fill e --size 6x3 --dry-run
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--at X,Y` | Top-left corner of the block (required) |
+| `--rows` | Comma-separated rows, e.g. `"kk,rr"` |
+| `--from PART.pxa` | Stamp a part from another file, matched by colour |
+| `--part-frame NAME` | Which frame of the part to use (default: the first) |
+| `--fill CHAR --size WxH` | Fill a rectangle |
+| `--skip CHAR` | Character meaning "leave what is underneath" (default `?`) |
+| `--outline CHAR` | Ring the patched region with this colour |
+| `--frame NAME` | Frame to patch (repeatable; default: **every** frame) |
+| `--dry-run` | Show the result without saving |
+
+Exactly one of `--rows`, `--from` or `--fill` is required. Cells that fall
+outside the canvas are dropped and reported rather than silently lost.
+
+When stamping with `--from`, the part's palette is merged into the target by
+colour: characters already holding that colour are reused, and new ones are
+allocated for the rest. Fully transparent cells in a part are treated as skip,
+so a part with a transparent margin does not punch a hole around itself.
+
+### `extract`
+
+Saves a region as a reusable part, with a minimal palette.
+
+```bash
+pixelart.py extract boss.pxa -o parts/claw.pxa --at 6,38 --size 7x6 --name claw
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--at X,Y` | Top-left corner (required) |
+| `--size WxH` | Region size (required) |
+| `--frame NAME` | Frame to take (repeatable) |
+| `--all` | Keep every frame |
+| `--name TEXT` | Name for the part |
+
+### `mirror`
+
+Copies one half of a sprite onto the other. Useful for drafting a symmetric
+shape; finish by breaking the symmetry with `patch`.
+
+```bash
+pixelart.py mirror sprite.pxa --source left
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--axis vertical\|horizontal` | Mirror across the vertical (default) or horizontal centre |
+| `--source left\|right` | Which side to keep; `left` means top for a horizontal axis |
+| `--frame NAME` | Frame to mirror (repeatable; default: every frame) |
+
+On odd-sized canvases the true centre row or column is preserved.
+
 ### `import`
 
 ```bash

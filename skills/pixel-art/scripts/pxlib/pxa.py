@@ -419,6 +419,35 @@ def assign_keys(colours):
     return out
 
 
+def next_key(art):
+    """Pick a palette character nobody is using yet."""
+    used = set(art.palette)
+    for ch in DENSITY_RAMP:
+        if ch not in used:
+            return ch
+    raise ValueError("the palette is full (%d colours); no characters left"
+                     % len(art.palette))
+
+
+def key_for_color(art, rgba):
+    """Return the character for a colour, adding it to the palette if new.
+
+    This is what lets a part drawn in one file be stamped into another: parts
+    are matched by colour, not by which character happened to be used.
+    """
+    for key in art.order:
+        if art.palette[key] == rgba:
+            return key
+    key = next_key(art)
+    art.palette[key] = rgba
+    art.order.append(key)
+    return key
+
+
+def transparent_keys(art):
+    return {key for key, colour in art.palette.items() if colour[3] == 0}
+
+
 def dumps(art):
     """Serialise an :class:`Art` back to ``.pxa`` source."""
     lines = []

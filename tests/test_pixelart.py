@@ -639,6 +639,203 @@ class TestCLI(unittest.TestCase):
         self.assertIn("gameboy", out)
 
 
+class TestPatch(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.source = os.path.join(self.dir, "s.pxa")
+        with open(self.source, "w") as fh:
+            fh.write("name: s\n\npalette:\n  . transparent\n  k #000000\n"
+                     "  r #ff0000\n\nframe one\n  ....\n  ....\n  ....\n"
+                     "\nframe two\n  ....\n  ....\n  ....\n")
+
+    def path(self, name):
+        return os.path.join(self.dir, name)
+
+    def test_patch_rows_hits_every_frame_by_default(self):
+        run_cli("patch", self.source, "--at", "1,1", "--rows", "kk,rr")
+        art = pxa.load(self.source)
+        for frame in art.frames:
+            self.assertEqual(frame.rows[1], ".kk.")
+            self.assertEqual(frame.rows[2], ".rr.")
+        self.assertEqual(art.frames[0].rows[0], "....")
+
+    def test_patch_can_target_one_frame(self):
+        run_cli("patch", self.source, "--at", "0,0", "--rows", "kk", "--frame", "two")
+        art = pxa.load(self.source)
+        self.assertEqual(art.frame_by_name("one").rows[0], "....")
+        self.assertEqual(art.frame_by_name("two").rows[0], "kk..")
+
+    def test_skip_character_leaves_pixels_alone(self):
+        run_cli("patch", self.source, "--at", "0,0", "--rows", "kkk")
+        run_cli("patch", self.source, "--at", "0,0", "--rows", "?r?")
+        self.assertEqual(pxa.load(self.source).frames[0].rows[0], "krk.")
+
+    def test_fill_rectangle(self):
+        run_cli("patch", self.source, "--at", "1,0", "--fill", "r", "--size", "2x3")
+        art = pxa.load(self.source)
+        self.assertEqual([r for r in art.frames[0].rows], [".rr.", ".rr.", ".rr."])
+
+    def test_out_of_bounds_is_clipped_and_reported(self):
+        out = run_cli("patch", self.source, "--at", "3,2", "--rows", "kk,kk")
+        self.assertIn("fell outside", out)
+        art = pxa.load(self.source)
+        self.assertEqual(art.frames[0].rows[2], "...k")
+        self.assertEqual((art.width, art.height), (4, 3))
+
+    def test_dry_run_leaves_the_file_untouched(self):
+        with open(self.source) as fh:
+            before = fh.read()
+        out = run_cli("patch", self.source, "--at", "0,0", "--fill", "k",
+                      "--size", "2x2", "--dry-run")
+        self.assertIn("dry run", out)
+        with open(self.source) as fh:
+            self.assertEqual(fh.read(), before)
+
+    def test_requires_exactly_one_source(self):
+        for extra in ([], ["--rows", "kk", "--fill", "k", "--size", "1x1"]):
+            result = subprocess.run(
+                [sys.executable, CLI, "patch", self.source, "--at", "0,0"] + extra,
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("exactly one", result.stderr)
+
+    def test_stamp_from_part_merges_palettes_by_colour(self):
+        part = self.path("part.pxa")
+        with open(part, "w") as fh:
+            # Same red as the target, plus a colour the target does not have,
+            # both under different characters.
+            fh.write("palette:\n  , transparent\n  z #ff0000\n  q #00ff00\n"
+                     "\nframe main\n  ,z\n  qz\n")
+
+        run_cli("patch", self.source, "--at", "1,1", "--from", part)
+        art = pxa.load(self.source)
+
+        self.assertEqual(art.frames[0].rows[1], "..r.")   # transparent skipped
+        green = [k for k in art.order if art.palette[k] == (0, 255, 0, 255)]
+        self.assertEqual(len(green), 1, "green should be added exactly once")
+        self.assertEqual(art.frames[0].rows[2][1:3], green[0] + "r")
+        # The existing red key was reused rather than duplicated.
+        reds = [k for k in art.order if art.palette[k] == (255, 0, 0, 255)]
+        self.assertEqual(reds, ["r"])
+
+    def test_outline_rings_the_stamped_region(self):
+        run_cli("patch", self.source, "--at", "0,0", "--fill", "r", "--size", "4x3")
+        run_cli("patch", self.source, "--at", "1,1", "--rows", "r", "--outline", "k")
+        rows = pxa.load(self.source).frames[0].rows
+        self.assertEqual(rows[0][1], "k")   # above
+        self.assertEqual(rows[2][1], "k")   # below
+        self.assertEqual(rows[1], "krkr")   # left and right, centre untouched
+
+    def test_outline_does_not_paint_onto_transparency(self):
+        run_cli("patch", self.source, "--at", "1,1", "--rows", "r", "--outline", "k")
+        rows = pxa.load(self.source).frames[0].rows
+        self.assertEqual(rows[1], ".r..")
+        self.assertEqual(rows[0], "....")
+
+    def test_rejects_ragged_rows(self):
+        result = subprocess.run(
+            [sys.executable, CLI, "patch", self.source, "--at", "0,0",
+             "--rows", "kk,k"], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("characters", result.stderr)
+
+    def test_rejects_unknown_fill_colour(self):
+        result = subprocess.run(
+            [sys.executable, CLI, "patch", self.source, "--at", "0,0",
+             "--fill", "Z", "--size", "1x1"], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not in the palette", result.stderr)
+
+
+class TestExtractAndMirror(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+
+    def path(self, name):
+        return os.path.join(self.dir, name)
+
+    def test_extract_round_trips_through_patch(self):
+        source = os.path.join(EXAMPLES, "heart.pxa")
+        part = self.path("part.pxa")
+        run_cli("extract", source, "-o", part, "--at", "4,4", "--size", "8x6",
+                "--quiet")
+
+        extracted = pxa.load(part)
+        self.assertEqual((extracted.width, extracted.height), (8, 6))
+
+        original = pxa.load(source)
+        target = self.path("blank.pxa")
+        run_cli("new", target, "--size", "8x6")
+        run_cli("patch", target, "--at", "0,0", "--from", part)
+
+        # The stamped copy should be pixel-identical to the region it came from.
+        stamped = pxa.load(target)
+        for y in range(6):
+            for x in range(8):
+                self.assertEqual(
+                    stamped.palette[stamped.frames[0].rows[y][x]],
+                    original.palette[original.frames[0].rows[y + 4][x + 4]],
+                    "mismatch at %d,%d" % (x, y))
+
+    def test_extract_builds_a_minimal_palette(self):
+        source = os.path.join(EXAMPLES, "heart.pxa")
+        part = self.path("corner.pxa")
+        # A fully transparent corner should reduce to just the transparent key.
+        run_cli("extract", source, "-o", part, "--at", "0,0", "--size", "2x2",
+                "--quiet")
+        self.assertEqual(pxa.load(part).order, ["."])
+
+    def test_mirror_vertical(self):
+        source = self.path("m.pxa")
+        with open(source, "w") as fh:
+            fh.write("palette:\n  . transparent\n  k #000\n  r #f00\n"
+                     "\nframe a\n  kr..\n  rk..\n")
+        run_cli("mirror", source)
+        rows = pxa.load(source).frames[0].rows
+        self.assertEqual(rows, ["krrk", "rkkr"])
+
+    def test_mirror_keeps_the_centre_column_when_odd(self):
+        source = self.path("odd.pxa")
+        with open(source, "w") as fh:
+            fh.write("palette:\n  . transparent\n  k #000\n  r #f00\n"
+                     "\nframe a\n  kr...\n")
+        run_cli("mirror", source)
+        self.assertEqual(pxa.load(source).frames[0].rows, ["kr.rk"])
+
+    def test_mirror_from_the_right(self):
+        source = self.path("r.pxa")
+        with open(source, "w") as fh:
+            fh.write("palette:\n  . transparent\n  k #000\n  r #f00\n"
+                     "\nframe a\n  ..kr\n")
+        run_cli("mirror", source, "--source", "right")
+        self.assertEqual(pxa.load(source).frames[0].rows, ["rkkr"])
+
+    def test_mirror_horizontal(self):
+        source = self.path("h.pxa")
+        with open(source, "w") as fh:
+            fh.write("palette:\n  . transparent\n  k #000\n"
+                     "\nframe a\n  kk\n  ..\n  ..\n  ..\n")
+        run_cli("mirror", source, "--axis", "horizontal")
+        self.assertEqual(pxa.load(source).frames[0].rows, ["kk", "..", "..", "kk"])
+
+
+class TestPaletteHelpers(unittest.TestCase):
+    def test_key_for_color_reuses_and_allocates(self):
+        art = pxa.parse(SAMPLE)
+        self.assertEqual(pxa.key_for_color(art, (255, 0, 0, 255)), "r")
+        before = len(art.order)
+        new_key = pxa.key_for_color(art, (1, 2, 3, 255))
+        self.assertEqual(len(art.order), before + 1)
+        self.assertNotIn(new_key, ("k", "r", "."))
+        self.assertEqual(art.palette[new_key], (1, 2, 3, 255))
+        # Asking again returns the same key rather than allocating another.
+        self.assertEqual(pxa.key_for_color(art, (1, 2, 3, 255)), new_key)
+
+    def test_transparent_keys(self):
+        art = pxa.parse(SAMPLE)
+        self.assertEqual(pxa.transparent_keys(art), {"."})
+
+
 class TestExamples(unittest.TestCase):
     def test_every_example_parses(self):
         names = [n for n in os.listdir(EXAMPLES) if n.endswith(".pxa")]

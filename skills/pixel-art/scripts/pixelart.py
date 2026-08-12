@@ -398,6 +398,212 @@ def cmd_inspect(args):
         print(preview.render(art, art.frames[0]))
 
 
+SKIP = "\0"   # internal marker for "leave whatever is underneath"
+
+
+def parse_point(text):
+    token = text.replace(" ", "")
+    if "," not in token:
+        fail("--at needs X,Y (for example --at 20,19)")
+    left, right = token.split(",", 1)
+    try:
+        return int(left), int(right)
+    except ValueError:
+        fail("--at needs whole numbers, got %r" % text)
+
+
+def _block_from_rows(text, skip_char):
+    rows = [row for row in text.split(",")]
+    if not rows:
+        fail("--rows was empty")
+    width = len(rows[0])
+    for i, row in enumerate(rows):
+        if len(row) != width:
+            fail("--rows: row %d is %d characters, the first is %d"
+                 % (i + 1, len(row), width))
+    return ["".join(SKIP if ch == skip_char else ch for ch in row) for row in rows]
+
+
+def _block_from_part(art, path, frame_name):
+    """Load another .pxa and translate it into this file's palette."""
+    part = load_art(path)
+    if frame_name:
+        try:
+            frame = part.frame_by_name(frame_name)
+        except KeyError:
+            fail("part %s has no frame %r (has: %s)"
+                 % (path, frame_name, ", ".join(f.name for f in part.frames)))
+    else:
+        frame = part.frames[0]
+
+    mapping = {}
+    for key in part.order:
+        colour = part.palette[key]
+        mapping[key] = SKIP if colour[3] == 0 else pxa.key_for_color(art, colour)
+    return ["".join(mapping[ch] for ch in row) for row in frame.rows]
+
+
+def _apply_block(art, frame, block, x0, y0):
+    rows = [list(row) for row in frame.rows]
+    touched = set()
+    clipped = 0
+    for dy, line in enumerate(block):
+        for dx, ch in enumerate(line):
+            if ch == SKIP:
+                continue
+            x, y = x0 + dx, y0 + dy
+            if 0 <= x < art.width and 0 <= y < art.height:
+                rows[y][x] = ch
+                touched.add((x, y))
+            else:
+                clipped += 1
+    frame.rows = ["".join(row) for row in rows]
+    return touched, clipped
+
+
+def _outline_region(art, frame, cells, char):
+    """Ring a stamped region so it separates from whatever sits behind it."""
+    rows = [list(row) for row in frame.rows]
+    clear = pxa.transparent_keys(art)
+    for x, y in cells:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if not (0 <= nx < art.width and 0 <= ny < art.height):
+                continue
+            if (nx, ny) not in cells and rows[ny][nx] not in clear:
+                rows[ny][nx] = char
+    frame.rows = ["".join(row) for row in rows]
+
+
+def cmd_patch(args):
+    art = load_art(args.file)
+    x0, y0 = parse_point(args.at)
+
+    sources = [bool(args.rows), bool(getattr(args, "from")), bool(args.fill)]
+    if sum(sources) != 1:
+        fail("give exactly one of --rows, --from or --fill")
+
+    if args.rows:
+        block = _block_from_rows(args.rows, args.skip)
+    elif getattr(args, "from"):
+        block = _block_from_part(art, getattr(args, "from"), args.part_frame)
+    else:
+        if not args.size:
+            fail("--fill needs --size WxH")
+        width, height = parse_size(args.size)
+        if args.fill not in art.palette:
+            fail("--fill %r is not in the palette. Declared: %s"
+                 % (args.fill, " ".join(art.order)))
+        block = [args.fill * width for _ in range(height)]
+
+    frames = select_frames(art, args.frame, all_frames=not args.frame)
+
+    total_clipped = 0
+    for frame in frames:
+        touched, clipped = _apply_block(art, frame, block, x0, y0)
+        total_clipped += clipped
+        if args.outline and touched:
+            if args.outline not in art.palette:
+                fail("--outline %r is not in the palette" % args.outline)
+            _outline_region(art, frame, touched, args.outline)
+
+    pxa.validate(art)
+
+    if args.dry_run:
+        print(preview.render(art, frames[0]))
+        print("(dry run, %s not modified)" % display_path(args.file))
+        return
+
+    pxa.save(args.file, art)
+    print("patched %s at %d,%d  (%dx%d block, %d frame(s): %s)"
+          % (display_path(args.file), x0, y0, len(block[0]), len(block),
+             len(frames), ", ".join(f.name for f in frames)))
+    if total_clipped:
+        print("note: %d cell(s) fell outside the %dx%d canvas and were dropped"
+              % (total_clipped, art.width, art.height))
+
+
+def cmd_extract(args):
+    art = load_art(args.file)
+    x0, y0 = parse_point(args.at)
+    width, height = parse_size(args.size)
+    if width < 1 or height < 1:
+        fail("--size must be positive")
+    if not (0 <= x0 < art.width and 0 <= y0 < art.height):
+        fail("--at %d,%d is outside the %dx%d canvas"
+             % (x0, y0, art.width, art.height))
+
+    frames = select_frames(art, args.frame, all_frames=bool(args.all))
+
+    part = pxa.Art()
+    part.name = args.name or "%s-part" % art.name
+    part.scale = art.scale
+    part.delay = art.delay
+    part.note = "extracted from %s at %d,%d" % (os.path.basename(args.file), x0, y0)
+    part.palette[pxa.TRANSPARENT_KEY] = palettes.TRANSPARENT
+    part.order.append(pxa.TRANSPARENT_KEY)
+
+    for frame in frames:
+        rows = []
+        for y in range(y0, y0 + height):
+            row = []
+            for x in range(x0, x0 + width):
+                if 0 <= x < art.width and 0 <= y < art.height:
+                    colour = art.palette[frame.rows[y][x]]
+                else:
+                    colour = palettes.TRANSPARENT
+                row.append(pxa.TRANSPARENT_KEY if colour[3] == 0
+                           else pxa.key_for_color(part, colour))
+            rows.append("".join(row))
+        part.frames.append(pxa.Frame(frame.name, rows))
+
+    pxa.validate(part)
+    out_path = args.output or default_output(args.file, ".pxa", "-part")
+    pxa.save(out_path, part)
+    report(out_path)
+    print("%dx%d, %d frame(s), %d colours"
+          % (width, height, len(part.frames), len(part.order)))
+    if not args.quiet:
+        print(preview.render(part, part.frames[0]))
+
+
+def cmd_mirror(args):
+    art = load_art(args.file)
+    frames = select_frames(art, args.frame, all_frames=not args.frame)
+
+    for frame in frames:
+        if args.axis == "vertical":
+            half = art.width // 2
+            odd = art.width % 2
+            new_rows = []
+            for row in frame.rows:
+                if args.source == "left":
+                    keep = row[:half]
+                    middle = row[half:half + odd]
+                    new_rows.append(keep + middle + keep[::-1])
+                else:
+                    keep = row[half + odd:]
+                    middle = row[half:half + odd]
+                    new_rows.append(keep[::-1] + middle + keep)
+            frame.rows = new_rows
+        else:
+            half = art.height // 2
+            odd = art.height % 2
+            if args.source == "left":   # "top" for the horizontal axis
+                keep = frame.rows[:half]
+                middle = frame.rows[half:half + odd]
+                frame.rows = keep + middle + keep[::-1]
+            else:
+                keep = frame.rows[half + odd:]
+                middle = frame.rows[half:half + odd]
+                frame.rows = keep[::-1] + middle + keep
+
+    pxa.validate(art)
+    pxa.save(args.file, art)
+    print("mirrored %s (%s axis, kept the %s side, %d frame(s))"
+          % (display_path(args.file), args.axis, args.source, len(frames)))
+
+
 def cmd_palettes(args):
     names = [args.name] if args.name else sorted(palettes.PALETTES)
     for name in names:
@@ -508,6 +714,48 @@ def build_parser():
     p.add_argument("--force", action="store_true")
     p.add_argument("--quiet", action="store_true")
     p.set_defaults(func=cmd_inspect)
+
+    p = sub.add_parser(
+        "patch", help="edit part of a sprite in place, without redrawing it")
+    p.add_argument("file")
+    p.add_argument("--at", required=True, metavar="X,Y",
+                   help="top-left corner of the block")
+    p.add_argument("--rows", help="comma-separated rows, e.g. \"kk,rr\"")
+    p.add_argument("--from", dest="from", metavar="PART.pxa",
+                   help="stamp a part from another file, matched by colour")
+    p.add_argument("--part-frame", help="which frame of the part to use")
+    p.add_argument("--fill", metavar="CHAR", help="fill a rectangle")
+    p.add_argument("--size", help="WxH, for --fill")
+    p.add_argument("--skip", default="?", metavar="CHAR",
+                   help="character meaning 'leave what is underneath' (default ?)")
+    p.add_argument("--outline", metavar="CHAR",
+                   help="ring the patched region with this colour")
+    p.add_argument("--frame", action="append",
+                   help="frame to patch (repeatable; default: every frame)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="show the result without saving")
+    p.set_defaults(func=cmd_patch)
+
+    p = sub.add_parser(
+        "extract", help="save a region as a reusable part")
+    p.add_argument("file")
+    p.add_argument("-o", "--output")
+    p.add_argument("--at", required=True, metavar="X,Y")
+    p.add_argument("--size", required=True, metavar="WxH")
+    p.add_argument("--frame", action="append", help="frame to take (repeatable)")
+    p.add_argument("--all", action="store_true", help="keep every frame")
+    p.add_argument("--name", help="name for the part")
+    p.add_argument("--quiet", action="store_true")
+    p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("mirror", help="mirror one half of a sprite onto the other")
+    p.add_argument("file")
+    p.add_argument("--axis", choices=("vertical", "horizontal"), default="vertical")
+    p.add_argument("--source", choices=("left", "right"), default="left",
+                   help="which side to keep (left means top for a horizontal axis)")
+    p.add_argument("--frame", action="append",
+                   help="frame to mirror (repeatable; default: every frame)")
+    p.set_defaults(func=cmd_mirror)
 
     p = sub.add_parser("palettes", help="list the built-in palettes")
     p.add_argument("name", nargs="?")

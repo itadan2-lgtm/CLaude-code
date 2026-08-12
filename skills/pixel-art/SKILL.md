@@ -11,6 +11,47 @@ text, render it, look at the result, fix it.
 
 Do not describe a sprite and hand it off. Draw it.
 
+## Say what it will cost before you start
+
+Effort scales steeply with canvas area, and a request for "a detailed boss" is
+not the same job as "an icon". State the budget up front, and confirm before
+spending the big one.
+
+| Size | Revision rounds | Realistically |
+| --- | --- | --- |
+| 8x8 - 16x16 | 1-2 | a couple of minutes; the workflow below is cheap and reliable here |
+| 24x24 - 32x32 | 2-4 | five to ten minutes |
+| 48x48 and up | 5+ | twenty minutes or more |
+
+Above 32x32 the size only pays off if you also spend what it demands: a pose
+rather than a front-on stance, asymmetry, hand-placed shading, and hue-shifted
+ramps. A large sprite with formula shading and mirrored symmetry costs the full
+twenty minutes and still looks cheap — you get the price of detail without the
+detail.
+
+So when someone asks for a big, detailed character: tell them the rough cost,
+say what you plan to do with the space, and let them choose. Do not silently
+start a twenty-minute job.
+
+## Draw the grid, do not generate it
+
+Write the pixel rows literally, by hand. A script that fills row-spans and
+shades from a formula looks like a shortcut and is the opposite of one:
+
+- **Every fix becomes global.** A wrong pixel means changing a parameter,
+  regenerating the whole sprite and re-checking all of it. Ten local edits turn
+  into ten full rebuilds.
+- **Formula shading bands.** Rules like "the first two pixels are dark, the
+  third is mid" produce flat stacked slabs, which is exactly the banding error
+  `references/technique.md` tells you to avoid.
+- **Most of the bugs are not art bugs.** Cropping shifts your row indices,
+  carved edges slice a shape into pieces, a rim width leaves no room for the
+  colour underneath. You pay for debugging a generator instead of drawing.
+
+Author the grid once, then edit it locally with `patch` (see Revising). Reach
+for a script only for genuinely repetitive geometry — a tiling pattern, an
+ellipse sweep for a spin cycle — never for a character.
+
 ## The tool
 
 `scripts/pixelart.py` (in this skill's directory) turns a `.pxa` text file into
@@ -95,6 +136,41 @@ Full spec and every CLI flag: `references/format.md`.
    at (10-16x for a 16x16 sprite), and send it to the user with SendUserFile.
    Keep the `.pxa` next to it — that is the editable source, and it is what
    makes the next request ("give it a hat") a two-line change.
+
+## Revising
+
+Never redraw a sprite to change part of it. `patch` writes a small block at an
+exact coordinate, leaving everything else alone:
+
+```bash
+# fix two pixels of the mouth
+python3 $PIXELART patch sprite.pxa --at 21,24 --rows "kk,wk"
+
+# '?' means "leave whatever is underneath"
+python3 $PIXELART patch sprite.pxa --at 8,12 --rows "?k?,kwk,?k?"
+
+# stamp a part from another file; colours are matched, so the palettes merge
+python3 $PIXELART patch sprite.pxa --at 17,10 --from parts/face-vampire.pxa --outline k
+
+# check before committing to it
+python3 $PIXELART patch sprite.pxa --at 4,4 --fill e --size 6x3 --dry-run
+```
+
+By default a patch applies to every frame, which is what you want for a fix.
+Pass `--frame NAME` to change one frame of an animation.
+
+`mirror` copies one half onto the other, for drafting a symmetric shape:
+
+```bash
+python3 $PIXELART mirror sprite.pxa --source left
+```
+
+Draft with it, then break the symmetry by hand — a perfectly mirrored character
+reads as a logo, not a creature.
+
+Reusable components live in `parts/`. When you draw a good face, hand or prop,
+save it there; `patch --from` will stamp it into any future sprite regardless of
+which palette characters either file uses.
 
 ## Getting the grid right
 

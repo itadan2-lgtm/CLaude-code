@@ -60,7 +60,7 @@ Two rules make ramps look painted rather than computed:
 Reuse colours across ramps. Letting the shadow of one material double as the
 midtone of another is what gives a limited palette its coherence.
 
-See `references/palettes.md` for choosing a starting palette.
+See `palettes.md` for choosing a starting palette.
 
 ## 4. Outlines
 
@@ -108,7 +108,55 @@ convention. Then:
 - **Cast shadows sell contact.** One darker pixel row under a sprite tells the
   viewer it is standing on something rather than floating.
 
-## 6. Jaggies
+## 6. Banding
+
+Banding is shading in even parallel strips, so a surface reads as stacked slabs
+instead of a curve. It is what you get for free from any rule of the form "the
+first two pixels are the dark one, the next is the mid one".
+
+```
+banded (wrong)        broken up (right)
+kaabbccddee           kaabbcddcbb
+kaabbccddee           kabbccddcbb
+kaabbccddee           kaabccdddcb
+kaabbccddee           kabbcddddcb
+```
+
+Three fixes, in order of effect:
+
+- **Vary the band widths.** A ramp step that is 3 pixels wide here and 1 pixel
+  wide there reads as a surface turning at different rates, which is what a
+  curved surface actually does.
+- **Break the run.** Let a band skip a row, or push one pixel of the next value
+  into it. Perfectly parallel edges are the tell.
+- **Cut across with a fold or a form line.** On cloth especially, a shadow that
+  runs *against* the ramp direction destroys the striping instantly.
+
+This is the single biggest reason a generated sprite looks generated. Any rule
+that maps "distance from the edge" straight onto "palette index" will band, so
+place the values by hand on anything the viewer is meant to look at.
+
+## 7. Pose and asymmetry
+
+A character drawn front-on and mirrored down the middle reads as an icon, not a
+creature — the eye recognises perfect symmetry as manufactured. Mirroring is a
+fine way to *draft* a shape. It is not a way to finish one.
+
+Break it deliberately, cheapest first:
+
+- **One thing raised.** A lifted arm, a cocked shoulder, a tilted head. One
+  shifted limb is enough.
+- **Weight on one side.** Move the hips or the base one or two pixels off
+  centre and let the silhouette lean.
+- **Asymmetric detail.** A cape swept to one side, a scar, one closed eye, hair
+  falling across one half of the face.
+- **Offset the light.** Even on a symmetric shape, shading from the upper left
+  breaks the mirror — as long as you do not mirror the shading with it.
+
+For a boss, the pose *is* the character. Decide what it is doing before you
+decide what it looks like.
+
+## 8. Jaggies
 
 A diagonal is made of runs of pixels. When run lengths jump around, the eye sees
 a lumpy line — "jaggies", the clearest sign of careless work.
@@ -132,7 +180,7 @@ Rules for clean lines:
 This applies to outlines, to the edge of a shadow, and to every curve. Most of
 the difference between amateur and professional pixel art lives here.
 
-## 7. Anti-aliasing
+## 9. Anti-aliasing
 
 Manual anti-aliasing means placing an intermediate colour at the inside corner of
 a hard step to soften it. Use it sparingly and only:
@@ -145,7 +193,7 @@ Do not anti-alias a sprite that will be upscaled — the whole point of nearest
 neighbour scaling is that hard edges stay hard. And never anti-alias the outer
 edge of a sprite with transparency behind it; you get a halo when it moves.
 
-## 8. Dithering
+## 10. Dithering
 
 Alternating two colours in a checker pattern fakes a third. It buys gradients on
 a tiny palette and gives a deliberately retro texture.
@@ -160,7 +208,7 @@ Use it for large flat areas — skies, floors, metal — not for 16x16 sprites,
 where there is no room for the pattern to resolve and it just looks like noise.
 Keep the pattern regular; scattered dithering reads as dirt.
 
-## 9. Readability
+## 11. Readability
 
 - **Contrast against the background it will sit on.** A dark sprite on a dark
   level disappears. Render with `--bg` set to the intended background and check.
@@ -170,7 +218,7 @@ Keep the pattern regular; scattered dithering reads as dirt.
 - **Check at 1:1.** Zoom in to work, then look at the sprite small. Details that
   vanish at 1:1 should be deleted, not kept "just in case".
 
-## 10. Animation
+## 12. Animation
 
 Frames are cheap in a text format; timid frames are the problem. Push the
 extremes.
@@ -202,7 +250,7 @@ deliberate.
 **Secondary motion.** Hair, a cape and a tail lag one frame behind the body. Move
 them a frame later than the thing they hang from.
 
-## 11. Tiles
+## 13. Tiles
 
 For a seamlessly tiling texture, the right edge must continue into the left edge
 and the bottom into the top. Work in the middle, then check the seams by
