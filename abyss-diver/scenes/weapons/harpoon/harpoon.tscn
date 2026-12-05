@@ -1,0 +1,10 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/harpoon/harpoon.gd" id="1_hp"]
+[ext_resource type="Resource" path="res://data/weapons/harpoon.tres" id="2_hd"]
+[ext_resource type="PackedScene" path="res://scenes/projectiles/projectile.tscn" id="3_pr"]
+
+[node name="Harpoon" type="Node2D"]
+script = ExtResource("1_hp")
+data = ExtResource("2_hd")
+projectile_scene = ExtResource("3_pr")

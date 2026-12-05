@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"harpoon"
+display_name = "Harpoon"
+level = 1
+damage = 12.0
+cooldown = 0.8
+projectile_speed = 720.0
+pierce = 0
+attack_range = 380.0
+projectile_count = 1
+spread_degrees = 8.0
+damage_per_level = 5.0
+cooldown_mult_per_level = 0.9
+pierce_at_levels = Array[int]([3, 5])
+extra_projectile_at_levels = Array[int]([4])

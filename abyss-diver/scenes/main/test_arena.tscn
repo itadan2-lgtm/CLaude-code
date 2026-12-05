@@ -1,0 +1,39 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/test_arena.gd" id="1_ta"]
+[ext_resource type="Script" path="res://scenes/main/grid_background.gd" id="2_bg"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_pl"]
+[ext_resource type="PackedScene" path="res://scenes/ui/joystick/virtual_joystick.tscn" id="4_js"]
+
+[node name="TestArena" type="Node2D"]
+script = ExtResource("1_ta")
+
+[node name="World" type="Node2D" parent="."]
+process_mode = 1
+
+[node name="Background" type="Node2D" parent="World"]
+z_index = -10
+script = ExtResource("2_bg")
+
+[node name="Pickups" type="Node2D" parent="World"]
+
+[node name="Enemies" type="Node2D" parent="World"]
+
+[node name="Projectiles" type="Node2D" parent="World" groups=["projectile_root"]]
+
+[node name="Player" parent="World" instance=ExtResource("3_pl")]
+
+[node name="UIManager" type="CanvasLayer" parent="."]
+process_mode = 3
+
+[node name="VirtualJoystick" parent="UIManager" instance=ExtResource("4_js")]
+
+[node name="DebugLabel" type="Label" parent="UIManager"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 360.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4

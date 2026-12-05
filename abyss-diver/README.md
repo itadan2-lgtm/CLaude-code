@@ -1,0 +1,53 @@
+# Abyss Diver — build step 1
+
+Player, floating joystick and the Harpoon auto-weapon in a test arena, using placeholder
+shapes only. Godot 4.6+, GL Compatibility renderer, portrait 540×960.
+
+## Run it
+
+1. Open Godot 4.6+ → **Import** → pick `abyss-diver/project.godot`.
+2. Press **F5**. The main scene is `scenes/main/test_arena.tscn`.
+3. Move with WASD or the arrow keys, or click-drag in the lower 70% of the window (mouse emulates touch).
+
+Everything the prompt listed as editor steps is already in the files: autoloads (`EventBus`,
+`PoolManager`), stretch and orientation, Nearest filtering, the five named physics layers, the input map,
+and **Emulate Touch From Mouse**.
+
+## Collision setup
+
+| Node | Layer | Mask |
+| --- | --- | --- |
+| Player (CharacterBody2D) | 1 Player | none |
+| Player/Hurtbox | none | 2 Enemies, 5 EnemyProjectiles |
+| Player/PickupRadius | none | 4 Pickups |
+| Projectile | 3 PlayerProjectiles | 2 Enemies |
+| DummyEnemy | 2 Enemies | none (monitoring off) |
+
+## Layout
+
+```
+autoload/event_bus.gd, pool_manager.gd
+resources/weapon_data.gd          class WeaponData (attack_range, since `range` is a GDScript built-in)
+data/weapons/harpoon.tres
+shaders/hit_flash.gdshader
+scenes/player/                    player.tscn/.gd, shake_camera.gd
+scenes/ui/joystick/               virtual_joystick.tscn/.gd
+scenes/weapons/                   weapon_base.gd, harpoon/harpoon.tscn/.gd
+scenes/projectiles/               projectile.tscn/.gd
+scenes/enemies/                   dummy_enemy.tscn/.gd (test target; replaced in step 2)
+scenes/main/                      test_arena.tscn/.gd, grid_background.gd
+```
+
+The joystick and the player never reference each other. `test_arena.gd` connects
+`VirtualJoystick.direction_changed` to `Player.set_move_input`, and the run scene will do the same.
+
+## Checklist
+
+1. **Desktop movement:** WASD starts fast and stops almost instantly, with no slide.
+2. **Desktop joystick:** clicking in the lower 70% shows the ring under the cursor, and the knob stops at the rim. Clicking in the top 30% does nothing. Releasing returns `Move` to (0, 0).
+3. **Auto-fire:** bolts fire only when a dummy is within about 380 px. Dummies flash white, die after 3 hits, and respawn so 30 stay active.
+4. **Pooling:** the debug label's pooled counts stop growing after a few seconds (about 64 projectiles and 40 dummies).
+5. **Damage:** standing in the crowd flashes the diamond, blinks it during i-frames and shakes the camera. At 0 HP the player stops, then revives at full HP after 1.5 s.
+6. **Android device:** export with the Compatibility renderer. The joystick appears under the thumb, a second finger doesn't steal it, the game stays portrait and the label reads about 60 FPS.
+
+Next: build step 2 (enemy base, spawner, pearls, level-up panel).

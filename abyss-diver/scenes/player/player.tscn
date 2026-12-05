@@ -1,0 +1,56 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scenes/player/player.gd" id="1_pl"]
+[ext_resource type="Shader" path="res://shaders/hit_flash.gdshader" id="2_hf"]
+[ext_resource type="Script" path="res://scenes/player/shake_camera.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/harpoon/harpoon.tscn" id="4_hp"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
+resource_local_to_scene = true
+shader = ExtResource("2_hf")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(1, 1, 1, 1)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 10.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hurt"]
+radius = 11.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
+radius = 48.0
+
+[node name="Player" type="CharacterBody2D" groups=["player"]]
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1_pl")
+starting_weapons = Array[PackedScene]([ExtResource("4_hp")])
+
+[node name="Body" type="Polygon2D" parent="."]
+material = SubResource("ShaderMaterial_flash")
+color = Color(0.45, 0.95, 1, 1)
+polygon = PackedVector2Array(0, -12, 12, 0, 0, 12, -12, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 18
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("CircleShape2D_hurt")
+
+[node name="PickupRadius" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 8
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PickupRadius"]
+shape = SubResource("CircleShape2D_pickup")
+
+[node name="Weapons" type="Node2D" parent="."]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+script = ExtResource("3_cam")
