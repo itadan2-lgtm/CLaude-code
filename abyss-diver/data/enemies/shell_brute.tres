@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="1_ed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/brute.png" id="2_tx"]
+
+[resource]
+script = ExtResource("1_ed")
+id = &"shell_brute"
+display_name = "Shell Brute"
+max_hp = 48.0
+move_speed = 36.0
+contact_damage = 14.0
+xp = 5
+radius = 17.0
+knockback_resist = 0.75
+texture = ExtResource("2_tx")
+hframes = 1
+anim_fps = 4.0
+sprite_scale = 2.0
+glow_color = Color(0.62, 1, 0.627, 0.32)
+glow_size = 86.0
+bob_amount = 0.0
+death_color = Color(1, 0.62, 0.42, 1)

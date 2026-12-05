@@ -1,0 +1,30 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scenes/pickups/pearl.gd" id="1_pe"]
+[ext_resource type="Texture2D" path="res://assets/sprites/pearl.png" id="2_pe"]
+[ext_resource type="Material" path="res://assets/fx/additive_unshaded.tres" id="3_add"]
+[ext_resource type="Texture2D" path="res://assets/fx/glow_soft.tres" id="4_gl"]
+
+[ext_resource type="Material" path="res://assets/fx/unshaded.tres" id="5_un"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pearl"]
+radius = 6.0
+
+[node name="Pearl" type="Area2D"]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_pe")
+
+[node name="Glow" type="Sprite2D" parent="."]
+material = ExtResource("3_add")
+scale = Vector2(0.45, 0.45)
+texture = ExtResource("4_gl")
+
+[node name="Body" type="Sprite2D" parent="."]
+material = ExtResource("5_un")
+scale = Vector2(2, 2)
+texture = ExtResource("2_pe")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_pearl")

@@ -1,0 +1,143 @@
+# res://scenes/main/level_system.gd
+# XP, levels and the upgrade draft. Game rules only: it pauses the tree and announces
+# offers on the EventBus; the LevelUpPanel decides how they look.
+class_name LevelSystem
+extends Node
+
+const RARITIES: Array[Dictionary] = [
+	{"name": "Common", "mult": 1.0, "weight": 70.0, "color": Color(0, 0, 0, 0)},
+	{"name": "Rare", "mult": 1.5, "weight": 24.0, "color": Color("73F2FF")},
+	{"name": "Abyssal", "mult": 2.0, "weight": 6.0, "color": Color("FFC95A")},
+]
+
+@export var player: Player
+@export var upgrades: Array[UpgradeData] = []
+@export var offer_count: int = 3
+
+var level: int = 1
+var xp: int = 0
+var _pending_levels: int = 0
+var _offering := false
+var _taken: Dictionary[StringName, int] = {}  # upgrade id -> times picked
+var _current_offers: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	EventBus.xp_collected.connect(_on_xp)
+	EventBus.upgrade_chosen.connect(_on_upgrade_chosen)
+	# The starting weapon counts as level 1 of its card.
+	for u in upgrades:
+		if u.kind == UpgradeData.Kind.WEAPON and player.get_weapon(u.id):
+			_taken[u.id] = 1
+	EventBus.xp_changed.emit.call_deferred(xp, xp_needed(), level)
+
+
+## XP to go from `level` to the next. First level-up after ~5 pearls.
+func xp_needed() -> int:
+	return 5 + int(round(4.0 * pow(level - 1, 1.3)))
+
+
+func _on_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		_pending_levels += 1
+		EventBus.player_leveled_up.emit(level)
+	EventBus.xp_changed.emit(xp, xp_needed(), level)
+	if _pending_levels > 0 and not _offering:
+		_offer.call_deferred()
+
+
+func _offer() -> void:
+	var offers := _build_offers()
+	if offers.is_empty():
+		_pending_levels = 0  # everything maxed: nothing to draft
+		return
+	_offering = true
+	_current_offers = offers
+	get_tree().paused = true
+	EventBus.level_up_offered.emit(offers)
+
+
+## Each offer: {id, name, text, level, rarity, rarity_color, mult, accent}
+func _build_offers() -> Array[Dictionary]:
+	var pool: Array[UpgradeData] = []
+	for u in upgrades:
+		if _taken.get(u.id, 0) < u.max_level:
+			pool.append(u)
+	var offers: Array[Dictionary] = []
+	while offers.size() < offer_count and not pool.is_empty():
+		var u := _weighted_pick(pool)
+		pool.erase(u)
+		var r := _roll_rarity() if u.kind == UpgradeData.Kind.STAT else RARITIES[0]
+		var next_level: int = _taken.get(u.id, 0) + 1
+		var text := u.describe(r["mult"])
+		if u.kind == UpgradeData.Kind.WEAPON and next_level == 1:
+			text = "New weapon. " + text
+		offers.append({
+			"id": u.id, "name": u.display_name, "text": text, "level": next_level,
+			"rarity": r["name"], "rarity_color": r["color"], "mult": r["mult"],
+			"accent": u.accent,
+			"kind": "WEAPON" if u.kind == UpgradeData.Kind.WEAPON else "PASSIVE",
+		})
+	return offers
+
+
+func _on_upgrade_chosen(upgrade_id: StringName) -> void:
+	if not _offering:
+		return
+	var offer: Dictionary = {}
+	for o in _current_offers:
+		if o["id"] == upgrade_id:
+			offer = o
+	var u := _find(upgrade_id)
+	if u and not offer.is_empty():
+		_apply(u, float(offer["mult"]))
+	_offering = false
+	_pending_levels -= 1
+	get_tree().paused = false
+	if _pending_levels > 0:
+		_offer.call_deferred()
+
+
+func _apply(u: UpgradeData, mult: float) -> void:
+	_taken[u.id] = _taken.get(u.id, 0) + 1
+	match u.kind:
+		UpgradeData.Kind.WEAPON:
+			var w := player.get_weapon(u.id)
+			if w:
+				w.level_up()
+			elif u.weapon_scene:
+				player.add_weapon(u.weapon_scene.instantiate() as WeaponBase)
+		UpgradeData.Kind.STAT:
+			player.add_stat(u.stat, u.amount * mult)
+
+
+func _find(upgrade_id: StringName) -> UpgradeData:
+	for u in upgrades:
+		if u.id == upgrade_id:
+			return u
+	return null
+
+
+func _weighted_pick(pool: Array[UpgradeData]) -> UpgradeData:
+	var total := 0.0
+	for u in pool:
+		total += u.weight
+	var roll := randf() * total
+	for u in pool:
+		roll -= u.weight
+		if roll <= 0.0:
+			return u
+	return pool.back()
+
+
+func _roll_rarity() -> Dictionary:
+	var roll := randf() * 100.0
+	for r in RARITIES:
+		roll -= float(r["weight"])
+		if roll <= 0.0:
+			return r
+	return RARITIES[0]

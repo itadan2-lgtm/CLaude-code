@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="1_ud"]
+
+[resource]
+script = ExtResource("1_ud")
+id = &"hull_plating"
+display_name = "Hull Plating"
+description = "{value} max HP. Arrives fully repaired."
+kind = 1
+stat = &"hull"
+amount = 20.0
+percent = false
+accent = Color(0.902, 0.984, 1, 1)
+max_level = 5
+weight = 0.8

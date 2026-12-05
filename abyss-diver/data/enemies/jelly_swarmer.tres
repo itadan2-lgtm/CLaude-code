@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="1_ed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/jelly_sheet.png" id="2_tx"]
+
+[resource]
+script = ExtResource("1_ed")
+id = &"jelly_swarmer"
+display_name = "Jelly Swarmer"
+max_hp = 8.0
+move_speed = 72.0
+contact_damage = 6.0
+xp = 1
+radius = 9.0
+knockback_resist = 0.0
+texture = ExtResource("2_tx")
+hframes = 2
+anim_fps = 3.0
+sprite_scale = 2.0
+glow_color = Color(0.706, 0.302, 1, 0.55)
+glow_size = 70.0
+bob_amount = 0.06
+death_color = Color(0.9, 0.55, 1, 1)

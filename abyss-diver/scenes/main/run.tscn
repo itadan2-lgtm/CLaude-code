@@ -1,0 +1,131 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/run.gd" id="1_run"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_pl"]
+[ext_resource type="Script" path="res://scenes/main/backdrop.gd" id="3_bd"]
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="4_wa"]
+[ext_resource type="Shader" path="res://shaders/marine_snow.gdshader" id="5_sn"]
+[ext_resource type="Script" path="res://scenes/spawner/run_director.gd" id="6_rd"]
+[ext_resource type="Script" path="res://scenes/spawner/enemy_spawner.gd" id="7_es"]
+[ext_resource type="Resource" path="res://data/waves/stage_1.tres" id="8_wt"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy_base.tscn" id="9_eb"]
+[ext_resource type="Script" path="res://scenes/main/level_system.gd" id="20_ls"]
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="21_ud"]
+[ext_resource type="Script" path="res://scenes/main/depth_ambience.gd" id="22_da"]
+[ext_resource type="Shader" path="res://shaders/vignette.gdshader" id="23_vg"]
+[ext_resource type="Script" path="res://scenes/ui/hud/hud.gd" id="24_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/joystick/virtual_joystick.tscn" id="25_js"]
+[ext_resource type="Script" path="res://scenes/ui/level_up/level_up_panel.gd" id="26_lu"]
+[ext_resource type="Resource" path="res://data/upgrades/harpoon.tres" id="u10"]
+[ext_resource type="Resource" path="res://data/upgrades/ballast_core.tres" id="u11"]
+[ext_resource type="Resource" path="res://data/upgrades/pressure_valve.tres" id="u12"]
+[ext_resource type="Resource" path="res://data/upgrades/magnet_coil.tres" id="u13"]
+[ext_resource type="Resource" path="res://data/upgrades/hull_plating.tres" id="u14"]
+[ext_resource type="Resource" path="res://data/upgrades/fin_thrusters.tres" id="u15"]
+[ext_resource type="Resource" path="res://data/upgrades/abyss_lantern.tres" id="u16"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
+shader = ExtResource("4_wa")
+shader_parameter/depth = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_snow"]
+shader = ExtResource("5_sn")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vignette"]
+shader = ExtResource("23_vg")
+shader_parameter/strength = 0.45
+
+[node name="Run" type="Node2D"]
+script = ExtResource("1_run")
+
+[node name="World" type="Node2D" parent="."]
+process_mode = 1
+
+[node name="CanvasModulate" type="CanvasModulate" parent="World"]
+color = Color(0.62, 0.74, 0.86, 1)
+
+[node name="Backdrop" type="Node2D" parent="World" node_paths=PackedStringArray("follow")]
+z_index = -100
+script = ExtResource("3_bd")
+follow = NodePath("../Player")
+
+[node name="Water" type="ColorRect" parent="World/Backdrop"]
+material = SubResource("ShaderMaterial_water")
+offset_left = -900.0
+offset_top = -900.0
+offset_right = 900.0
+offset_bottom = 900.0
+mouse_filter = 2
+
+[node name="Snow" type="ColorRect" parent="World/Backdrop"]
+material = SubResource("ShaderMaterial_snow")
+offset_left = -900.0
+offset_top = -900.0
+offset_right = 900.0
+offset_bottom = 900.0
+mouse_filter = 2
+
+[node name="Pickups" type="Node2D" parent="World"]
+
+[node name="Enemies" type="Node2D" parent="World"]
+
+[node name="Projectiles" type="Node2D" parent="World" groups=["projectile_root"]]
+
+[node name="Effects" type="Node2D" parent="World" groups=["fx_root"]]
+z_index = 5
+
+[node name="Player" parent="World" instance=ExtResource("2_pl")]
+
+[node name="RunDirector" type="Node" parent="."]
+script = ExtResource("6_rd")
+
+[node name="EnemySpawner" type="Node" parent="." node_paths=PackedStringArray("director", "enemies_root", "target")]
+script = ExtResource("7_es")
+wave_table = ExtResource("8_wt")
+enemy_scene = ExtResource("9_eb")
+director = NodePath("../RunDirector")
+enemies_root = NodePath("../World/Enemies")
+target = NodePath("../World/Player")
+
+[node name="LevelSystem" type="Node" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("20_ls")
+player = NodePath("../World/Player")
+upgrades = Array[ExtResource("21_ud")]([ExtResource("u10"), ExtResource("u11"), ExtResource("u12"), ExtResource("u13"), ExtResource("u14"), ExtResource("u15"), ExtResource("u16")])
+
+[node name="DepthAmbience" type="Node" parent="." node_paths=PackedStringArray("canvas_modulate", "water", "vignette", "player")]
+script = ExtResource("22_da")
+canvas_modulate = NodePath("../World/CanvasModulate")
+water = NodePath("../World/Backdrop/Water")
+vignette = NodePath("../Vignette/Shade")
+player = NodePath("../World/Player")
+
+[node name="Vignette" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Shade" type="ColorRect" parent="Vignette"]
+material = SubResource("ShaderMaterial_vignette")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="UIManager" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 10
+
+[node name="HUD" type="Control" parent="UIManager"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("24_hud")
+
+[node name="VirtualJoystick" parent="UIManager" instance=ExtResource("25_js")]
+
+[node name="LevelUpPanel" type="Control" parent="UIManager"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("26_lu")

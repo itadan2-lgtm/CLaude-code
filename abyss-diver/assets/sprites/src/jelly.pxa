@@ -1,0 +1,44 @@
+name: jelly
+scale: 12
+delay: 220
+
+palette:
+  . transparent
+  k #1a0b33
+  t #5a2a9a
+  m #b44dff
+  l #e58cff
+  w #fff0ff
+  c #8f5bd8
+
+frame pulse-1
+  ....kkkkk....
+  ..kkllllmkk..
+  .klwwllmmmmk.
+  .klwllmmmmtk.
+  klllmmmmmmttk
+  kmmmmmmmmtttk
+  .kkmkmkmkmkk.
+  ..m.m.m.m.m..
+  ..c.m.c.m.c..
+  ...c.c.c.c...
+  ..c.c.c.c.c..
+  ...c...c...c.
+  .............
+  .............
+
+frame pulse-2
+  .............
+  .............
+  ...kkkkkkk...
+  .kkllllllmkk.
+  klwwllmmmmmtk
+  klwlmmmmmmttk
+  kkmmmmmmmtttk
+  .kkmkmkmkmkk.
+  ...m.m.m.m...
+  ...c.m.c.m...
+  ...c.c.c.c...
+  ...c.c.c.c...
+  ....c...c....
+  ...c...c...c.

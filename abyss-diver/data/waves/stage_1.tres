@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="WaveTable" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://resources/wave_table.gd" id="1_wt"]
+[ext_resource type="Script" path="res://resources/wave_step.gd" id="2_ws"]
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="5_ed"]
+[ext_resource type="Resource" path="res://data/enemies/jelly_swarmer.tres" id="3_j"]
+[ext_resource type="Resource" path="res://data/enemies/shell_brute.tres" id="4_b"]
+
+[sub_resource type="Resource" id="Step_0"]
+script = ExtResource("2_ws")
+start_time = 0.0
+spawn_interval = 1.30
+batch_size = 2
+max_alive = 30
+hp_mult = 1.00
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([1.0, 0.0])
+
+[sub_resource type="Resource" id="Step_1"]
+script = ExtResource("2_ws")
+start_time = 30.0
+spawn_interval = 1.00
+batch_size = 3
+max_alive = 50
+hp_mult = 1.00
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([1.0, 0.0])
+
+[sub_resource type="Resource" id="Step_2"]
+script = ExtResource("2_ws")
+start_time = 60.0
+spawn_interval = 0.90
+batch_size = 4
+max_alive = 80
+hp_mult = 1.10
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([5.0, 1.0])
+
+[sub_resource type="Resource" id="Step_3"]
+script = ExtResource("2_ws")
+start_time = 120.0
+spawn_interval = 0.80
+batch_size = 5
+max_alive = 120
+hp_mult = 1.25
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([4.0, 1.0])
+
+[sub_resource type="Resource" id="Step_4"]
+script = ExtResource("2_ws")
+start_time = 180.0
+spawn_interval = 0.70
+batch_size = 6
+max_alive = 170
+hp_mult = 1.50
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([3.0, 1.0])
+
+[sub_resource type="Resource" id="Step_5"]
+script = ExtResource("2_ws")
+start_time = 300.0
+spawn_interval = 0.60
+batch_size = 7
+max_alive = 230
+hp_mult = 1.90
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([3.0, 1.0])
+
+[sub_resource type="Resource" id="Step_6"]
+script = ExtResource("2_ws")
+start_time = 420.0
+spawn_interval = 0.50
+batch_size = 8
+max_alive = 300
+hp_mult = 2.40
+enemies = Array[ExtResource("5_ed")]([ExtResource("3_j"), ExtResource("4_b")])
+weights = Array[float]([2.0, 1.0])
+
+[resource]
+script = ExtResource("1_wt")
+steps = Array[ExtResource("2_ws")]([SubResource("Step_0"), SubResource("Step_1"), SubResource("Step_2"), SubResource("Step_3"), SubResource("Step_4"), SubResource("Step_5"), SubResource("Step_6")])

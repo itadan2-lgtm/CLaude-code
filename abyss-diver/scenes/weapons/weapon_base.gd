@@ -11,6 +11,7 @@ const PROJECTILE_ROOT_GROUP := &"projectile_root"
 @export var projectile_scene: PackedScene
 @export var prewarm_projectiles: int = 64
 
+var player: Player  ## set by Player.add_weapon; stats scale damage and fire rate
 var _cooldown_left: float = 0.0
 
 
@@ -24,7 +25,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_cooldown_left -= delta
 	if _cooldown_left <= 0.0 and _try_fire():
-		_cooldown_left = data.get_cooldown()
+		_cooldown_left = get_cooldown()
+
+
+func get_damage() -> float:
+	return data.get_damage() * (1.0 + (player.get_stat(&"might") if player else 0.0))
+
+
+func get_cooldown() -> float:
+	return data.get_cooldown() / (1.0 + (player.get_stat(&"haste") if player else 0.0))
 
 
 func level_up() -> void:
@@ -59,6 +68,6 @@ func spawn_projectile(direction: Vector2) -> Projectile:
 	if root == null:
 		root = get_tree().current_scene
 	var p := PoolManager.acquire(projectile_scene, root) as Projectile
-	p.launch(global_position, direction, data.projectile_speed, data.get_damage(),
+	p.launch(global_position, direction, data.projectile_speed, get_damage(),
 		data.get_pierce(), data.get_lifetime())
 	return p

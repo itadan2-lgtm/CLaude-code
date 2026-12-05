@@ -1,0 +1,32 @@
+name: diver
+scale: 12
+
+palette:
+  . transparent
+  k #0b1220
+  y #f0c060
+  b #c8892e
+  d #7a4a1a
+  g #8ff8ff
+  w #e8ffff
+  s #4a7a8a
+  n #22404e
+
+frame idle
+  ....kkkkkkk....
+  ...kyyybbbbk...
+  ..kyybkkkbbdk..
+  ..kybkwggkbdk..
+  ..kybkgggkbdk..
+  ..kbbkgggkbdk..
+  ..kbbbkkkbddk..
+  ...kbbbbbddk...
+  ..kdkkkkkkkdk..
+  .kssksssssnkssk
+  .ksskssysnnknsk
+  .knnkssysnnknnk
+  .kyykdddddkkyyk
+  ..kk.knnnk.kk..
+  .....knknk.....
+  ....kddkddk....
+  ....kkk.kkk....

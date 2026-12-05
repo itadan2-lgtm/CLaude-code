@@ -1,0 +1,33 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/enemy_base.gd" id="1_eb"]
+[ext_resource type="Shader" path="res://shaders/hit_flash.gdshader" id="2_hf"]
+[ext_resource type="Material" path="res://assets/fx/additive_unshaded.tres" id="3_add"]
+[ext_resource type="Texture2D" path="res://assets/fx/glow_soft.tres" id="4_gl"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
+resource_local_to_scene = true
+shader = ExtResource("2_hf")
+shader_parameter/flash = 0.0
+shader_parameter/flash_color = Color(1, 1, 1, 1)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_enemy"]
+resource_local_to_scene = true
+radius = 9.0
+
+[node name="EnemyBase" type="Area2D" groups=["enemies"]]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_eb")
+
+[node name="Glow" type="Sprite2D" parent="."]
+material = ExtResource("3_add")
+texture = ExtResource("4_gl")
+
+[node name="Body" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_flash")
+scale = Vector2(2, 2)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_enemy")

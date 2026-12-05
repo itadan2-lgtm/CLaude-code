@@ -1,9 +1,13 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_pl"]
 [ext_resource type="Shader" path="res://shaders/hit_flash.gdshader" id="2_hf"]
 [ext_resource type="Script" path="res://scenes/player/shake_camera.gd" id="3_cam"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/harpoon/harpoon.tscn" id="4_hp"]
+[ext_resource type="Texture2D" path="res://assets/sprites/diver.png" id="5_dv"]
+[ext_resource type="Texture2D" path="res://assets/fx/glow_soft.tres" id="6_gl"]
+[ext_resource type="Texture2D" path="res://assets/fx/light_falloff.tres" id="7_lt"]
+[ext_resource type="Material" path="res://assets/fx/additive_unshaded.tres" id="8_add"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_flash"]
 resource_local_to_scene = true
@@ -15,10 +19,11 @@ shader_parameter/flash_color = Color(1, 1, 1, 1)
 radius = 10.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hurt"]
-radius = 11.0
+radius = 12.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_pickup"]
-radius = 48.0
+resource_local_to_scene = true
+radius = 56.0
 
 [node name="Player" type="CharacterBody2D" groups=["player"]]
 collision_mask = 0
@@ -26,10 +31,29 @@ motion_mode = 1
 script = ExtResource("1_pl")
 starting_weapons = Array[PackedScene]([ExtResource("4_hp")])
 
-[node name="Body" type="Polygon2D" parent="."]
+[node name="Lamp" type="PointLight2D" parent="."]
+color = Color(0.72, 0.95, 1, 1)
+energy = 1.15
+texture = ExtResource("7_lt")
+texture_scale = 2.0
+
+[node name="LampHaze" type="Sprite2D" parent="."]
+modulate = Color(0.45, 0.8, 0.95, 0.09)
+z_index = -50
+material = ExtResource("8_add")
+texture = ExtResource("6_gl")
+
+[node name="HelmetGlow" type="Sprite2D" parent="."]
+modulate = Color(0.55, 0.95, 1, 0.45)
+material = ExtResource("8_add")
+position = Vector2(0, -9)
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("6_gl")
+
+[node name="Body" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_flash")
-color = Color(0.45, 0.95, 1, 1)
-polygon = PackedVector2Array(0, -12, 12, 0, 0, 12, -12, 0)
+scale = Vector2(2, 2)
+texture = ExtResource("5_dv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_body")

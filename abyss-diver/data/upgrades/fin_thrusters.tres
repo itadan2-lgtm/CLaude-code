@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="1_ud"]
+
+[resource]
+script = ExtResource("1_ud")
+id = &"fin_thrusters"
+display_name = "Fin Thrusters"
+description = "{value} swim speed."
+kind = 1
+stat = &"swim"
+amount = 0.08
+percent = true
+accent = Color(0.902, 0.984, 1, 1)
+max_level = 5
+weight = 0.8

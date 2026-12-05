@@ -1,0 +1,33 @@
+name: brute
+scale: 12
+
+palette:
+  . transparent  # transparent
+  k #200a10
+  x #6a2420
+  r #b8503a
+  o #e88a5a
+  e #9effa0
+  h #ffd0a0
+
+frame idle
+  ..kk.............kk..
+  .kook...........koxk.
+  .korrk.........krrxk.
+  ..krrxk.......kxrxk..
+  ...kxxk.kkkkk.kxxk...
+  ....kxkkoohrrkkxk....
+  ...kkeoohoorrrekkk...
+  ..kooohoorrrrrrxxxk..
+  .krohoorrrrrrrrrxxxk.
+  .kroorxxxxxxxxrrrxxk.
+  kxroorrrrrerrrrrrxxxk
+  kxrorrrrrrrrrrrrrrxxk
+  kxrrrxxxxxxxxxxrrxxxk
+  .kxrrrrrrrerrrrrxxxk.
+  .kxxrrrrrrrrrrrxxxxk.
+  ..kxxxrrrrrrrrxxxxk..
+  ...kkxxxxxxxxxxxkk...
+  ..kx.kkkkkkkkkkk.xk..
+  .kx..kx.kx.kx.kx..xk.
+  .k...k..k...k..k...k.

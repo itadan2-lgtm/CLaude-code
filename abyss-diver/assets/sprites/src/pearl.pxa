@@ -1,0 +1,18 @@
+name: pearl
+scale: 16
+
+palette:
+  . transparent
+  k #24405a
+  w #ffffff
+  l #d8f4ff
+  p #8cc8e8
+
+frame idle
+  ..kkk..
+  .kwwlk.
+  kwwllpk
+  kwllppk
+  klllppk
+  .kpppk.
+  ..kkk..

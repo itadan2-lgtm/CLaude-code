@@ -1,12 +1,22 @@
-# Abyss Diver — build step 1
+# Abyss Diver
 
-Player, floating joystick and the Harpoon auto-weapon in a test arena, using placeholder
-shapes only. Godot 4.6+, GL Compatibility renderer, portrait 540×960.
+Godot 4.6+, GL Compatibility renderer, portrait 540×960.
+
+- **Step 1:** player, floating joystick, Harpoon auto-weapon, pooling (`scenes/main/test_arena.tscn`).
+- **Step 2 (main scene, `scenes/main/run.tscn`):** data-driven enemies (Jelly Swarmer, Shell Brute),
+  a wave table with crowd separation, XP pearls with magnet pull, a level-up draft that pauses the
+  game, 7 upgrades with Common/Rare/Abyssal rarity, a HUD with a depth gauge, and the first
+  deep-sea visual pass.
+
+The look follows the **Abyss Diver — Visual Design** canvas: water that sinks from teal to ink,
+a lamp that shrinks with depth, bioluminescent halos on enemies and loot, Silkscreen and
+Space Grotesk type. Sprites are drawn as text in `assets/sprites/src/*.pxa` (pixel-art skill)
+and exported to 1× PNGs.
 
 ## Run it
 
 1. Open Godot 4.6+ → **Import** → pick `abyss-diver/project.godot`.
-2. Press **F5**. The main scene is `scenes/main/test_arena.tscn`.
+2. Press **F5**. The main scene is `scenes/main/run.tscn`.
 3. Move with WASD or the arrow keys, or click-drag in the lower 70% of the window (mouse emulates touch).
 
 Everything the prompt listed as editor steps is already in the files: autoloads (`EventBus`,
