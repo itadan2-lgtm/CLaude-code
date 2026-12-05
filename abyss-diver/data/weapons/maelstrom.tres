@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"maelstrom"
+display_name = "Maelstrom"
+damage = 16.0
+cooldown = 0.3
+projectile_speed = 4.6
+attack_range = 110.0
+projectile_count = 8
+damage_per_level = 0.0
+cooldown_mult_per_level = 1.0
+extra_projectile_at_levels = Array[int]([])

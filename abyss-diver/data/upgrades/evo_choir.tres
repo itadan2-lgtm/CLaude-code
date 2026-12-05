@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="1_ud"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/sonar/shockwave_choir.tscn" id="2_ws"]
+
+[resource]
+script = ExtResource("1_ud")
+id = &"evo_choir"
+display_name = "Shockwave Choir"
+description = "Sonar Ping + Echo Chamber. Three stacked rings, wider and harder."
+kind = 2
+base_weapon = &"sonar_ping"
+requires_passive = &"echo_chamber"
+replaces_with = ExtResource("2_ws")
+accent = Color(1, 0.945, 0.8, 1)
+max_level = 1
+weight = 1.0

@@ -64,25 +64,44 @@ func _offer() -> void:
 ## Each offer: {id, name, text, level, rarity, rarity_color, mult, accent}
 func _build_offers() -> Array[Dictionary]:
 	var pool: Array[UpgradeData] = []
-	for u in upgrades:
-		if _taken.get(u.id, 0) < u.max_level:
-			pool.append(u)
 	var offers: Array[Dictionary] = []
+	for u in upgrades:
+		if u.kind == UpgradeData.Kind.EVOLUTION:
+			if _can_evolve(u) and offers.is_empty():
+				offers.append(_evolution_offer(u))  # always first, never left to chance
+		elif _taken.get(u.id, 0) < u.max_level:
+			pool.append(u)
 	while offers.size() < offer_count and not pool.is_empty():
 		var u := _weighted_pick(pool)
 		pool.erase(u)
 		var r := _roll_rarity() if u.kind == UpgradeData.Kind.STAT else RARITIES[0]
 		var next_level: int = _taken.get(u.id, 0) + 1
 		var text := u.describe(r["mult"])
-		if u.kind == UpgradeData.Kind.WEAPON and next_level == 1:
-			text = "New weapon. " + text
 		offers.append({
 			"id": u.id, "name": u.display_name, "text": text, "level": next_level,
 			"rarity": r["name"], "rarity_color": r["color"], "mult": r["mult"],
 			"accent": u.accent,
 			"kind": "WEAPON" if u.kind == UpgradeData.Kind.WEAPON else "PASSIVE",
+			"new": u.kind == UpgradeData.Kind.WEAPON and next_level == 1,
 		})
 	return offers
+
+
+func _can_evolve(u: UpgradeData) -> bool:
+	if _taken.get(u.id, 0) > 0:
+		return false
+	var base := _find(u.base_weapon)
+	var w := player.get_weapon(u.base_weapon)
+	return base != null and w != null and _taken.get(base.id, 0) >= base.max_level \
+		and _taken.get(u.requires_passive, 0) > 0
+
+
+func _evolution_offer(u: UpgradeData) -> Dictionary:
+	return {
+		"id": u.id, "name": u.display_name, "text": u.description, "level": 1,
+		"rarity": "Evolution", "rarity_color": Color("FFC95A"), "mult": 1.0,
+		"accent": u.accent, "kind": "EVOLUTION",
+	}
 
 
 func _on_upgrade_chosen(upgrade_id: StringName) -> void:
@@ -113,6 +132,9 @@ func _apply(u: UpgradeData, mult: float) -> void:
 				player.add_weapon(u.weapon_scene.instantiate() as WeaponBase)
 		UpgradeData.Kind.STAT:
 			player.add_stat(u.stat, u.amount * mult)
+		UpgradeData.Kind.EVOLUTION:
+			player.remove_weapon(u.base_weapon)
+			player.add_weapon(u.replaces_with.instantiate() as WeaponBase)
 
 
 func _find(upgrade_id: StringName) -> UpgradeData:

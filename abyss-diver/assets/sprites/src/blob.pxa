@@ -1,0 +1,26 @@
+name: blob
+scale: 12
+
+palette:
+  . transparent  # transparent
+  k #0a2a14
+  g #3fbf5acc
+  l #8ff0a0dd
+  c #e8ffb0
+  d #1f7a3acc
+
+frame idle
+  .....kkkkkk.....
+  ...kkllggggkk...
+  ..klllgggggggk..
+  .klllggggggggdk.
+  .klgggggggggggk.
+  kllggggggggccgdk
+  klgccgggggccggdk
+  kggccggggggggddk
+  kgggggggggggggdk
+  .kggggggggggdddk
+  .kdgggggggggddk.
+  ..kddgggggdddk..
+  ...kkddddddkk...
+  .....kkkkkk.....

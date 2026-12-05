@@ -6,7 +6,7 @@
 extends Control
 
 const INPUT_LOCK := 0.35  ## ignore taps right after opening, so a swipe can't pick by accident
-const KIND_COLORS := {"WEAPON": Color("F0C060"), "PASSIVE": Color("73F2FF")}
+const KIND_COLORS := {"WEAPON": Color("F0C060"), "PASSIVE": Color("73F2FF"), "EVOLUTION": Color("FFC95A")}
 const CARD_BG := Color("071628")
 const TEXT_MUTED := Color("A9C0CC")
 
@@ -81,7 +81,7 @@ func _make_card(offer: Dictionary) -> Button:
 	var kind_color: Color = KIND_COLORS[kind]
 	var rarity: String = offer["rarity"]
 	var glow: Color = offer["rarity_color"]
-	var border := glow if rarity == "Abyssal" else kind_color
+	var border := glow if rarity in ["Abyssal", "Evolution"] else kind_color
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(486, 124)
 	b.focus_mode = Control.FOCUS_NONE
@@ -113,9 +113,12 @@ func _make_card(offer: Dictionary) -> Button:
 	text.add_theme_constant_override(&"separation", 2)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text)
-	var tag := kind if rarity == "Common" else "%s · %s" % [kind, rarity.to_upper()]
+	var tag := kind if rarity in ["Common", "Evolution"] else "%s · %s" % [kind, rarity.to_upper()]
+	if offer.get("new", false):
+		tag = "NEW " + kind
 	text.add_child(_label(tag, 13, border, title_font))
-	text.add_child(_label("%s · Lv %d" % [offer["name"], offer["level"]], 24, offer["accent"], body_font))
+	var head := String(offer["name"]) if kind == "EVOLUTION" else "%s · Lv %d" % [offer["name"], offer["level"]]
+	text.add_child(_label(head, 24, offer["accent"], body_font))
 	var desc := _label(offer["text"], 17, TEXT_MUTED, body_font)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(desc)

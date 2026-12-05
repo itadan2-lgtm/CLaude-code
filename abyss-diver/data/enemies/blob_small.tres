@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="1_ed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/blob.png" id="2_tx"]
+
+[resource]
+script = ExtResource("1_ed")
+id = &"blob_small"
+display_name = "Splitter Blob (small)"
+max_hp = 6.0
+move_speed = 88.0
+contact_damage = 5.0
+xp = 1
+radius = 7.0
+texture = ExtResource("2_tx")
+hframes = 1
+anim_fps = 5.0
+sprite_scale = 1.1
+glow_color = Color(0.4, 0.95, 0.5, 0.4)
+glow_size = 40.0
+death_color = Color(0.6, 1, 0.6, 1)
+knockback_resist = 0.0
+behavior = 0
+

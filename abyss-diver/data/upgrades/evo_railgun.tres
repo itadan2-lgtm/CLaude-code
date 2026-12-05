@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="1_ud"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/harpoon/railgun_harpoon.tscn" id="2_ws"]
+
+[resource]
+script = ExtResource("1_ud")
+id = &"evo_railgun"
+display_name = "Railgun Harpoon"
+description = "Harpoon + Pressure Valve. Fires a beam through the whole screen."
+kind = 2
+base_weapon = &"harpoon"
+requires_passive = &"pressure_valve"
+replaces_with = ExtResource("2_ws")
+accent = Color(1, 0.945, 0.8, 1)
+max_level = 1
+weight = 1.0

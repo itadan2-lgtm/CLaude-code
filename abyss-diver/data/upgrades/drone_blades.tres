@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/upgrade_data.gd" id="1_ud"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/orbit/drone_blades.tscn" id="2_ws"]
+
+[resource]
+script = ExtResource("1_ud")
+id = &"drone_blades"
+display_name = "Drone Blades"
+description = "Orbiting blades cut what they touch. Evolves with Ballast Core."
+kind = 0
+weapon_scene = ExtResource("2_ws")
+accent = Color(1, 0.914, 0.659, 1)
+max_level = 5
+weight = 1.1

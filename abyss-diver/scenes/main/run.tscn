@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/run.gd" id="1_run"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_pl"]
@@ -23,6 +23,12 @@
 [ext_resource type="Resource" path="res://data/upgrades/hull_plating.tres" id="u14"]
 [ext_resource type="Resource" path="res://data/upgrades/fin_thrusters.tres" id="u15"]
 [ext_resource type="Resource" path="res://data/upgrades/abyss_lantern.tres" id="u16"]
+[ext_resource type="Resource" path="res://data/upgrades/sonar_ping.tres" id="u17"]
+[ext_resource type="Resource" path="res://data/upgrades/drone_blades.tres" id="u18"]
+[ext_resource type="Resource" path="res://data/upgrades/echo_chamber.tres" id="u19"]
+[ext_resource type="Resource" path="res://data/upgrades/evo_railgun.tres" id="u20"]
+[ext_resource type="Resource" path="res://data/upgrades/evo_choir.tres" id="u21"]
+[ext_resource type="Resource" path="res://data/upgrades/evo_maelstrom.tres" id="u22"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
 shader = ExtResource("4_wa")
@@ -90,7 +96,7 @@ target = NodePath("../World/Player")
 [node name="LevelSystem" type="Node" parent="." node_paths=PackedStringArray("player")]
 script = ExtResource("20_ls")
 player = NodePath("../World/Player")
-upgrades = Array[ExtResource("21_ud")]([ExtResource("u10"), ExtResource("u11"), ExtResource("u12"), ExtResource("u13"), ExtResource("u14"), ExtResource("u15"), ExtResource("u16")])
+upgrades = Array[ExtResource("21_ud")]([ExtResource("u10"), ExtResource("u11"), ExtResource("u12"), ExtResource("u13"), ExtResource("u14"), ExtResource("u15"), ExtResource("u16"), ExtResource("u17"), ExtResource("u18"), ExtResource("u19"), ExtResource("u20"), ExtResource("u21"), ExtResource("u22")])
 
 [node name="DepthAmbience" type="Node" parent="." node_paths=PackedStringArray("canvas_modulate", "water", "vignette", "player")]
 script = ExtResource("22_da")

@@ -23,6 +23,7 @@ var stats: Dictionary[StringName, float] = {
 	&"magnet": 0.0,  # +pickup radius fraction
 	&"hull": 0.0,    # +max HP (flat)
 	&"lamp": 0.0,    # +light radius fraction
+	&"area": 0.0,    # +weapon area fraction (Echo Chamber)
 }
 
 var hp: float
@@ -61,6 +62,13 @@ func set_move_input(direction: Vector2) -> void:
 func add_weapon(weapon: WeaponBase) -> void:
 	weapon.player = self
 	_weapons.add_child(weapon)
+
+
+func remove_weapon(weapon_id: StringName) -> void:
+	var w := get_weapon(weapon_id)
+	if w:
+		_weapons.remove_child(w)
+		w.queue_free()
 
 
 func get_weapon(weapon_id: StringName) -> WeaponBase:
@@ -134,8 +142,7 @@ func _physics_process(delta: float) -> void:
 		_body.modulate.a = 0.45 if fmod(_invuln_left, 0.12) < 0.06 else 1.0
 		if _invuln_left <= 0.0:
 			_body.modulate.a = 1.0
-	else:
-		_check_contact_damage()
+	_check_contact_damage()
 
 
 func _animate_swim(delta: float) -> void:
@@ -149,11 +156,14 @@ func _animate_swim(delta: float) -> void:
 
 func _check_contact_damage() -> void:
 	# Polling overlaps (not area_entered) means standing inside a crowd keeps hurting.
+	# Shots (anything with consume()) pop on touch even during i-frames.
 	var worst: float = 0.0
 	for area in _hurtbox.get_overlapping_areas():
 		if &"contact_damage" in area:
 			worst = maxf(worst, float(area.get(&"contact_damage")))
-	if worst > 0.0:
+		if area.has_method(&"consume"):
+			area.call(&"consume")
+	if worst > 0.0 and _invuln_left <= 0.0:
 		take_damage(worst)
 
 

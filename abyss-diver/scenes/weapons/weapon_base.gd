@@ -36,6 +36,10 @@ func get_cooldown() -> float:
 	return data.get_cooldown() / (1.0 + (player.get_stat(&"haste") if player else 0.0))
 
 
+func get_area_mult() -> float:
+	return 1.0 + (player.get_stat(&"area") if player else 0.0)
+
+
 func level_up() -> void:
 	if data.can_level_up():
 		data.level += 1

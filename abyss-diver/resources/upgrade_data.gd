@@ -3,7 +3,7 @@
 class_name UpgradeData
 extends Resource
 
-enum Kind { WEAPON, STAT }
+enum Kind { WEAPON, STAT, EVOLUTION }
 
 @export var id: StringName
 @export var display_name: String
@@ -15,6 +15,11 @@ enum Kind { WEAPON, STAT }
 
 @export_group("Weapon")
 @export var weapon_scene: PackedScene  ## added on first pick, levelled after
+
+@export_group("Evolution")
+@export var base_weapon: StringName  ## must be at max level...
+@export var requires_passive: StringName  ## ...and this passive owned
+@export var replaces_with: PackedScene  ## the evolved weapon
 
 @export_group("Stat")
 @export var stat: StringName  ## a key in Player.stats

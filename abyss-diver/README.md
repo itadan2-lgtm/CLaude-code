@@ -7,6 +7,11 @@ Godot 4.6+, GL Compatibility renderer, portrait 540×960.
   a wave table with crowd separation, XP pearls with magnet pull, a level-up draft that pauses the
   game, 7 upgrades with Common/Rare/Abyssal rarity, a HUD with a depth gauge, and the first
   deep-sea visual pass.
+- **Step 3:** Sonar Ping and Drone Blades join the Harpoon, plus the Echo Chamber passive (area).
+  Three evolutions appear as a guaranteed first card once a weapon is at level 5 and its passive is
+  owned: Harpoon + Pressure Valve → Railgun Harpoon, Sonar Ping + Echo Chamber → Shockwave Choir,
+  Drone Blades + Ballast Core → Maelstrom. Three new enemies: Spitter Eel (keeps range, spits orbs),
+  Lunger (coral tell, then dash) and Splitter Blob (splits into two small blobs).
 
 The look follows the **Abyss Diver — Visual Design** canvas: water that sinks from teal to ink,
 a lamp that shrinks with depth, bioluminescent halos on enemies and loot, Silkscreen and

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="1_ed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/lunger.png" id="2_tx"]
+
+[resource]
+script = ExtResource("1_ed")
+id = &"lunger"
+display_name = "Lunger"
+max_hp = 34.0
+move_speed = 55.0
+contact_damage = 12.0
+xp = 4
+radius = 15.0
+texture = ExtResource("2_tx")
+hframes = 1
+anim_fps = 5.0
+sprite_scale = 2.0
+glow_color = Color(0.62, 1, 0.627, 0.5)
+glow_size = 60.0
+death_color = Color(0.75, 1, 0.75, 1)
+knockback_resist = 0.5
+behavior = 2
+lunge_range = 210.0
+telegraph_time = 0.7
+dash_speed = 560.0
+dash_time = 0.42
+recover_time = 1.1

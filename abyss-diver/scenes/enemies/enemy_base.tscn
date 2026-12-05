@@ -29,5 +29,13 @@ texture = ExtResource("4_gl")
 material = SubResource("ShaderMaterial_flash")
 scale = Vector2(2, 2)
 
+[node name="Tell" type="Line2D" parent="."]
+visible = false
+material = ExtResource("3_add")
+width = 10.0
+default_color = Color(1, 0.35, 0.43, 0.3)
+begin_cap_mode = 2
+end_cap_mode = 2
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_enemy")

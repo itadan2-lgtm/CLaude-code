@@ -1,0 +1,30 @@
+name: eel
+scale: 12
+
+palette:
+  . transparent
+  k #04161c
+  t #1f8a8a
+  l #5fd4c8
+  b #a8f0e0
+  m #e58cff
+  e #ffffff
+  d #0f5458
+
+frame swim-1
+  ....kkkkkk............
+  ..kkttlllltkkkk.......
+  .kttlleltttttlkkk...kk
+  kmmtttttttttttttkkkdtk
+  kmmtbbbbbbbtttttdddddk
+  .kkbbbbbbbbbbtttddddk.
+  ...kkkkkkkkkkkkkkkkk..
+
+frame swim-2
+  ....kkkkkk............
+  ..kkttlllltkkkk.......
+  .kttlleltttttlkkkk....
+  kmmtttttttttttttddkkkk
+  kmmtbbbbbbbttttttdddtk
+  .kkbbbbbbbbbbbtttdddk.
+  ...kkkkkkkkkkkkkkkkk..

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"sonar_ping"
+display_name = "Sonar Ping"
+damage = 8.0
+cooldown = 2.2
+projectile_speed = 520.0
+attack_range = 150.0
+projectile_count = 1
+damage_per_level = 4.0
+cooldown_mult_per_level = 0.9
+extra_projectile_at_levels = Array[int]([])

@@ -6,7 +6,7 @@
 script = ExtResource("1_ud")
 id = &"harpoon"
 display_name = "Harpoon"
-description = "Stronger bolts. More pierce and extra bolts at higher levels."
+description = "More damage, pierce and bolts. Evolves with Pressure Valve."
 kind = 0
 stat = &""
 amount = 0.0

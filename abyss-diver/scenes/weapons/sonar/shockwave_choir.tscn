@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/sonar/sonar_ping.gd" id="1_sp"]
+[ext_resource type="Resource" path="res://data/weapons/shockwave_choir.tres" id="2_sd"]
+
+[node name="ShockwaveChoir" type="Node2D"]
+script = ExtResource("1_sp")
+data = ExtResource("2_sd")
+ring_spacing = 0.14
+ring_color = Color(1, 0.86, 0.55, 1)

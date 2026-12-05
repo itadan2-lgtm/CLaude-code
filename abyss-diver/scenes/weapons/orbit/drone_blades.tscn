@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/orbit/drone_blades.gd" id="1_db"]
+[ext_resource type="Resource" path="res://data/weapons/drone_blades.tres" id="2_dd"]
+
+[node name="DroneBlades" type="Node2D"]
+script = ExtResource("1_db")
+data = ExtResource("2_dd")
+vortex = false

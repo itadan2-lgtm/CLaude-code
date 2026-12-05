@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"railgun_harpoon"
+display_name = "Railgun Harpoon"
+damage = 70.0
+cooldown = 1.1
+projectile_speed = 1.0
+attack_range = 520.0
+projectile_count = 1
+damage_per_level = 0.0
+cooldown_mult_per_level = 1.0
+extra_projectile_at_levels = Array[int]([])

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/harpoon/harpoon.gd" id="1_hp"]
+[ext_resource type="Resource" path="res://data/weapons/railgun_harpoon.tres" id="2_rd"]
+
+[node name="RailgunHarpoon" type="Node2D"]
+script = ExtResource("1_hp")
+data = ExtResource("2_rd")
+rail = true

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1_wd"]
+
+[resource]
+script = ExtResource("1_wd")
+id = &"drone_blades"
+display_name = "Drone Blades"
+damage = 7.0
+cooldown = 0.45
+projectile_speed = 3.2
+attack_range = 72.0
+projectile_count = 2
+damage_per_level = 3.0
+cooldown_mult_per_level = 0.95
+extra_projectile_at_levels = Array[int]([2, 3, 5])

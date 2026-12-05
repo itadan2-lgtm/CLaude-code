@@ -1,10 +1,17 @@
 # res://scenes/enemies/enemy_base.gd
 # One pooled scene for every regular enemy; EnemyData decides how it looks and moves.
-# The spawner writes `separation` each physics tick so crowds spread instead of stacking.
+# Behaviours: CHASE (swarm), SPITTER (keeps range, fires orbs), LUNGER (tell, then dash),
+# SPLITTER (chases, splits on death). The spawner writes `separation` every physics tick.
 class_name EnemyBase
 extends Area2D
 
 const BURST := preload("res://scenes/fx/death_burst.tscn")
+const ORB := preload("res://scenes/projectiles/enemy_orb.tscn")
+const SELF_PATH := "res://scenes/enemies/enemy_base.tscn"
+
+enum Lunge { APPROACH, TELL, DASH, RECOVER }
+
+static var _self_scene: PackedScene
 
 var data: EnemyData
 var hp: float
@@ -12,12 +19,19 @@ var contact_damage: float = 0.0  ## read by the player's hurtbox
 var separation := Vector2.ZERO
 var _alive := false
 var _target: Node2D
+var _hp_mult: float = 1.0
 var _knockback := Vector2.ZERO
 var _anim_time: float = 0.0
 var _flash_tween: Tween
+var _fire_left: float = 0.0
+var _strafe_sign: float = 1.0
+var _lunge := Lunge.APPROACH
+var _lunge_left: float = 0.0
+var _dash_dir := Vector2.ZERO
 
 @onready var _body: Sprite2D = $Body
 @onready var _glow: Sprite2D = $Glow
+@onready var _tell: Line2D = $Tell
 @onready var _shape: CircleShape2D = $CollisionShape2D.shape
 @onready var _mat: ShaderMaterial = _body.material
 
@@ -25,16 +39,22 @@ var _flash_tween: Tween
 ## Call right after PoolManager.acquire().
 func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
 	data = enemy
+	_hp_mult = hp_mult
 	hp = enemy.max_hp * hp_mult
 	contact_damage = enemy.contact_damage
 	_target = target
 	_knockback = Vector2.ZERO
 	separation = Vector2.ZERO
 	_anim_time = randf() * 10.0
+	_fire_left = randf_range(0.5, enemy.fire_interval)
+	_strafe_sign = 1.0 if randf() < 0.5 else -1.0
+	_lunge = Lunge.APPROACH
+	_tell.visible = false
 	_shape.radius = enemy.radius
 	_body.texture = enemy.texture
 	_body.hframes = enemy.hframes
 	_body.frame = 0
+	_body.position = Vector2.ZERO
 	_body.scale = Vector2.ONE * enemy.sprite_scale
 	_glow.modulate = enemy.glow_color
 	_glow.scale = Vector2.ONE * (enemy.glow_size / float(_glow.texture.get_width()))
@@ -54,31 +74,109 @@ func is_alive() -> bool:
 func _physics_process(delta: float) -> void:
 	if not _alive or not is_instance_valid(_target):
 		return
-	var dir := global_position.direction_to(_target.global_position)
-	var push := separation + _knockback
-	position += (dir * data.move_speed + push) * delta
+	var to_target := _target.global_position - global_position
+	var dir := to_target.normalized()
+	var move := dir * data.move_speed
+	match data.behavior:
+		EnemyData.Behavior.SPITTER:
+			move = _spitter(delta, to_target, dir)
+		EnemyData.Behavior.LUNGER:
+			move = _lunger(delta, to_target, dir)
+	position += (move + separation + _knockback) * delta
 	_knockback = _knockback.move_toward(Vector2.ZERO, 900.0 * delta)
 	_animate(delta, dir)
+
+
+func _spitter(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
+	var dist := to_target.length()
+	var move: Vector2
+	if dist > data.preferred_range + 40.0:
+		move = dir * data.move_speed
+	elif dist < data.preferred_range - 40.0:
+		move = -dir * data.move_speed
+	else:
+		move = dir.orthogonal() * _strafe_sign * data.move_speed * 0.6
+	_fire_left -= delta
+	if _fire_left <= 0.0 and dist < data.preferred_range * 1.6:
+		_fire_left = data.fire_interval
+		_spit(dir)
+	return move
+
+
+func _spit(dir: Vector2) -> void:
+	var root := get_tree().get_first_node_in_group(&"projectile_root")
+	if root == null:
+		return
+	var orb := PoolManager.acquire(ORB, root) as EnemyOrb
+	orb.launch(global_position + dir * data.radius, dir, data.orb_speed, data.orb_damage)
+	_body.scale = Vector2(data.sprite_scale * 1.25, data.sprite_scale * 0.8)  # recoil squash
+
+
+func _lunger(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
+	_lunge_left -= delta
+	match _lunge:
+		Lunge.APPROACH:
+			contact_damage = data.contact_damage
+			if to_target.length() < data.lunge_range:
+				_lunge = Lunge.TELL
+				_lunge_left = data.telegraph_time
+				_dash_dir = dir
+				_tell.visible = true
+				_tell.points = PackedVector2Array([Vector2.ZERO, _dash_dir * data.dash_speed * data.dash_time])
+			return dir * data.move_speed
+		Lunge.TELL:
+			# lure flares coral and the body shivers: read the tell, sidestep
+			var k := 1.0 - _lunge_left / data.telegraph_time
+			_glow.modulate = data.glow_color.lerp(Color(data.tell_color, 0.85), k)
+			_body.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 2.0 * k
+			_tell.default_color = Color(data.tell_color, 0.15 + 0.35 * k)
+			if _lunge_left <= 0.0:
+				_lunge = Lunge.DASH
+				_lunge_left = data.dash_time
+				_tell.visible = false
+				_body.position = Vector2.ZERO
+				contact_damage = data.contact_damage * 1.6
+			return Vector2.ZERO
+		Lunge.DASH:
+			if _lunge_left <= 0.0:
+				_lunge = Lunge.RECOVER
+				_lunge_left = data.recover_time
+				_glow.modulate = data.glow_color
+				contact_damage = data.contact_damage
+			return _dash_dir * data.dash_speed
+		_:
+			if _lunge_left <= 0.0:
+				_lunge = Lunge.APPROACH
+			return dir * data.move_speed * 0.3
+	return Vector2.ZERO
 
 
 func _animate(delta: float, dir: Vector2) -> void:
 	_anim_time += delta
 	if data.hframes > 1:
 		_body.frame = int(_anim_time * data.anim_fps) % data.hframes
-	if absf(dir.x) > 0.2:
-		_body.flip_h = dir.x < 0.0
+	var face := _dash_dir if _lunge == Lunge.DASH else dir
+	if absf(face.x) > 0.2:
+		_body.flip_h = face.x > 0.0 if data.behavior != EnemyData.Behavior.CHASE else face.x < 0.0
 	if data.bob_amount > 0.0:
 		var s := sin(_anim_time * 6.0) * data.bob_amount
 		_body.scale = Vector2(data.sprite_scale * (1.0 + s), data.sprite_scale * (1.0 - s))
-	# bioluminescence breathes
-	_glow.modulate.a = data.glow_color.a * (0.8 + 0.2 * sin(_anim_time * 3.0))
+	else:
+		_body.scale = _body.scale.move_toward(Vector2.ONE * data.sprite_scale, delta * 4.0)
+	if _lunge != Lunge.TELL:
+		_glow.modulate.a = data.glow_color.a * (0.8 + 0.2 * sin(_anim_time * 3.0))
 
 
-func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO) -> void:
+## A continuous shove (vortex pulls, currents). Scaled by knockback resistance.
+func push(velocity_change: Vector2) -> void:
+	_knockback += velocity_change * (1.0 - data.knockback_resist)
+
+
+func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO, knock: float = 220.0) -> void:
 	if not _alive:
 		return
 	hp -= amount
-	_knockback += hit_direction * 220.0 * (1.0 - data.knockback_resist)
+	_knockback += hit_direction * knock * (1.0 - data.knockback_resist)
 	_flash()
 	if hp <= 0.0:
 		_die()
@@ -86,12 +184,26 @@ func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO) -> void:
 
 func _die() -> void:
 	_alive = false
+	_tell.visible = false
 	var fx_root := get_tree().get_first_node_in_group(&"fx_root")
 	if fx_root:
 		var burst := PoolManager.acquire(BURST, fx_root) as DeathBurst
 		burst.play(global_position, data.death_color, data.sprite_scale * 6.0)
+	if data.behavior == EnemyData.Behavior.SPLITTER and data.split_into:
+		_split.call_deferred(global_position)
 	EventBus.enemy_killed.emit(data.id, global_position, data.xp)
 	PoolManager.release(self)
+
+
+func _split(at: Vector2) -> void:
+	if _self_scene == null:
+		_self_scene = load(SELF_PATH)
+	for i in data.split_count:
+		var child := PoolManager.acquire(_self_scene, get_parent()) as EnemyBase
+		var out := Vector2.from_angle(TAU * i / data.split_count + randf() * 0.6)
+		child.global_position = at + out * 8.0
+		child.setup(data.split_into, _hp_mult, _target)
+		child._knockback = out * 260.0
 
 
 func _flash() -> void:
