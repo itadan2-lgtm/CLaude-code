@@ -7,7 +7,7 @@ extends Control
 const PIXEL_FONT := preload("res://assets/fonts/Silkscreen-Regular.ttf")
 const CYAN := Color("73F2FF")
 const DIM := Color(0.45, 0.95, 1.0, 0.25)
-const GAUGE_TOP := 96.0
+const GAUGE_TOP := 112.0
 const GAUGE_BOTTOM_MARGIN := 120.0
 
 @export var show_debug := false:
@@ -25,6 +25,7 @@ var _time_label: Label
 var _kills_label: Label
 var _depth_label: Label
 var _debug_label: Label
+var _ff_button: Button
 
 
 func _ready() -> void:
@@ -61,6 +62,7 @@ func _build() -> void:
 	_depth_label = _label(Vector2.ZERO, 14, CYAN)
 	_depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_depth_label.size.x = 64
+	_build_fast_forward()
 	_debug_label = _label(Vector2(12, 52), 13, Color(0.7, 0.8, 0.9, 0.8))
 	_debug_label.visible = show_debug
 
@@ -69,6 +71,38 @@ func _set_show_debug(v: bool) -> void:
 	show_debug = v
 	if _debug_label:
 		_debug_label.visible = v
+
+
+func _build_fast_forward() -> void:
+	# Top-right, under the kill count: outside the joystick's zone (lower 70%).
+	_ff_button = Button.new()
+	_ff_button.size = Vector2(96, 44)
+	_ff_button.focus_mode = Control.FOCUS_NONE
+	_ff_button.tooltip_text = "Fast forward"
+	_ff_button.add_theme_font_override(&"font", PIXEL_FONT)
+	_ff_button.add_theme_font_size_override(&"font_size", 18)
+	_ff_button.pressed.connect(GameSpeed.toggle)
+	add_child(_ff_button)
+	EventBus.game_speed_changed.connect(_style_fast_forward)
+	_style_fast_forward(GameSpeed.speed)
+
+
+func _style_fast_forward(speed: float) -> void:
+	var fast := speed > 1.0
+	_ff_button.text = "%s %d×" % [">>" if fast else ">", int(speed)]
+	for state in [&"normal", &"hover", &"pressed"]:
+		var b := StyleBoxFlat.new()
+		b.bg_color = Color(CYAN, 0.9) if fast else Color(0.03, 0.09, 0.15, 0.85)
+		b.border_color = CYAN if fast else Color(CYAN, 0.45)
+		b.set_border_width_all(2)
+		b.set_corner_radius_all(10)
+		if fast:
+			b.shadow_color = Color(CYAN, 0.35)
+			b.shadow_size = 8
+		_ff_button.add_theme_stylebox_override(state, b)
+	var text_color := Color("03141C") if fast else CYAN
+	for c in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
+		_ff_button.add_theme_color_override(c, text_color)
 
 
 func _label(pos: Vector2, font_size: int, color: Color) -> Label:
@@ -125,6 +159,7 @@ func _process(delta: float) -> void:
 	_depth_label.position = Vector2(size.x - 104, marker_y - 10)
 	_time_label.position.x = size.x * 0.5 - 60.0
 	_kills_label.position.x = size.x - 150.0
+	_ff_button.position = Vector2(size.x - 132.0, 52.0)
 	_depth_label.text = "%d m" % int(_depth)
 	queue_redraw()
 

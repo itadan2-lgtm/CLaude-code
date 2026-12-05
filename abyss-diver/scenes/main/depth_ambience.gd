@@ -22,7 +22,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_current = move_toward(_current, _target, delta * 0.2)
+	_current = move_toward(_current, _target, delta * 0.08)
 	_apply()
 
 

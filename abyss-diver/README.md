@@ -66,3 +66,10 @@ The joystick and the player never reference each other. `test_arena.gd` connects
 6. **Android device:** export with the Compatibility renderer. The joystick appears under the thumb, a second finger doesn't steal it, the game stays portrait and the label reads about 60 FPS.
 
 Next: build step 2 (enemy base, spawner, pearls, level-up panel).
+
+## Run length & fast-forward
+
+A dive lasts **20 minutes** of game time and reaches 500 m at 20:00. Tap the button at the
+top right (`> 1×` / `>> 2×`) to play at double speed and finish the dive in 10 real minutes.
+`GameSpeed` (autoload) owns `Engine.time_scale`. Effects like hit-stop must call
+`GameSpeed.set_effect_scale()` and must not write the time scale directly.

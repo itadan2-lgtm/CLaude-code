@@ -1,10 +1,11 @@
 # res://scenes/spawner/run_director.gd
 # The run clock. Time drives depth: 0 m at the start, max_depth_m at run_length.
 # Mini-bosses and the Leviathan get scheduled here in build step 4.
+# Runs in game time, so the fast-forward button (GameSpeed) speeds the whole dive up.
 class_name RunDirector
 extends Node
 
-@export var run_length: float = 480.0  ## seconds (8 minutes)
+@export var run_length: float = 1200.0  ## seconds (20 minutes; the fast-forward button halves it)
 @export var max_depth_m: float = 500.0
 @export var tick_interval: float = 0.25  ## how often depth is broadcast
 

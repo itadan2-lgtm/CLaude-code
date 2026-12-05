@@ -19,4 +19,5 @@ signal upgrade_chosen(upgrade_id: StringName)
 # Run clock
 signal run_time_changed(seconds: float)
 signal depth_changed(depth_m: float, max_depth_m: float)
+signal game_speed_changed(speed: float)
 @warning_ignore_restore("unused_signal")
