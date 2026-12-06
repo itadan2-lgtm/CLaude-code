@@ -43,6 +43,7 @@ func _ready() -> void:
 
 
 func _hit() -> void:
+	Sfx.play(&"slam", 1.0 if radius > 100.0 else 1.35, 0.0 if radius > 100.0 else -6.0)
 	for p in get_tree().get_nodes_in_group(&"player"):
 		if p is Node2D and (p as Node2D).global_position.distance_to(global_position) < radius + 10.0:
 			p.call(&"take_damage", damage)

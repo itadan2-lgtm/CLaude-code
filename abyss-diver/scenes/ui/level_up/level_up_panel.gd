@@ -148,4 +148,5 @@ func _choose(upgrade_id: StringName) -> void:
 	if Time.get_ticks_msec() < _locked_until:
 		return
 	visible = false
+	Sfx.play(&"click")
 	EventBus.upgrade_chosen.emit(upgrade_id)

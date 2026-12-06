@@ -24,6 +24,7 @@ var _diver_index: int = 0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	GameSpeed.set_speed(1.0)
+	Sfx.play_ambient(-18.0)
 	get_tree().paused = false
 	_diver_index = maxi(MetaCatalog.DIVERS.find(MetaCatalog.diver(SaveData.diver)), 0)
 	_build_frame()
@@ -142,6 +143,7 @@ func _rebuild() -> void:
 	_section_daily()
 	_section_upgrades()
 	_section_gear()
+	_section_settings()
 	_refresh_energy()
 	_scroll.set_deferred(&"scroll_vertical", scroll_y)
 
@@ -389,6 +391,13 @@ func _section_gear() -> void:
 				b = _small_button("%d" % g["cost"], UiKit.GOLD, true, _gear.bind(g["id"]), 110.0)
 				b.disabled = SaveData.salvage < int(g["cost"])
 			row.add_child(b)
+
+
+func _section_settings() -> void:
+	var b := _small_button("SOUND: %s" % ("ON" if SaveData.sound_on else "OFF"), UiKit.MUTED, false,
+		func() -> void: SaveData.set_sound(not SaveData.sound_on), 200.0)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_content.add_child(b)
 
 
 # --- Actions ----------------------------------------------------------------------

@@ -95,6 +95,8 @@ func _process(_delta: float) -> void:
 			_stopped[i] = true
 			_land(i)
 		else:
+			if Engine.get_process_frames() % 4 == 0:
+				Sfx.play(&"tick", 1.0 + 0.1 * i)
 			var icon := _reels[i]
 			icon.upgrade_id = SPIN_IDS[int(t * 14.0 + i * 3) % SPIN_IDS.size()]
 			icon.color = UiKit.MUTED
@@ -113,6 +115,7 @@ func _land(i: int) -> void:
 	icon.position.y = 8.0
 	icon.queue_redraw()
 	_style_frame(i, true)
+	Sfx.play(&"ding" if i == 1 else &"tick", 1.0, 0.0 if i == 1 else 4.0)
 	var f := _frames[i]
 	f.pivot_offset = f.size * 0.5
 	f.scale = Vector2(1.12, 1.12)

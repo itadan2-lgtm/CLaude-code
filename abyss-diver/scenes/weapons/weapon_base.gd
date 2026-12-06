@@ -26,6 +26,21 @@ func _physics_process(delta: float) -> void:
 	_cooldown_left -= delta
 	if _cooldown_left <= 0.0 and _try_fire():
 		_cooldown_left = get_cooldown()
+		var sound := fire_sound()
+		if sound != &"":
+			Sfx.play(sound)
+
+
+## Override for a custom sound; blades and vortices hum along silently.
+func fire_sound() -> StringName:
+	var id := String(data.id)
+	if id.begins_with("railgun"):
+		return &"rail"
+	if id.contains("sonar") or id.contains("choir"):
+		return &"sonar"
+	if id.contains("harpoon"):
+		return &"shot"
+	return &""
 
 
 func get_damage() -> float:

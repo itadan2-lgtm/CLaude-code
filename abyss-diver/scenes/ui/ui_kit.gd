@@ -74,6 +74,7 @@ static func button(text: String, color: Color, filled := false, width := 360.0) 
 	for c in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
 		b.add_theme_color_override(c, text_color)
 	b.add_theme_color_override(&"font_disabled_color", Color(color, 0.3))
+	b.pressed.connect(Sfx.play.bind(&"click"))
 	return b
 
 

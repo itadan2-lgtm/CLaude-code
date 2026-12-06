@@ -87,11 +87,26 @@ func push(_v: Vector2) -> void:
 func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knock: float = 0.0) -> void:
 	if _state == State.DYING:
 		return
+	var was_phase_two := phase_two()
+	var r := Combat.roll(amount)
+	amount = r[0]
+	Combat.feedback(get_tree(), global_position - Vector2(0, head_radius), amount, r[1], true)
 	hp -= amount
 	_flash = 1.0
+	if not was_phase_two and phase_two() and hp > 0.0:
+		_enrage()
 	EventBus.boss_health_changed.emit(maxf(hp, 0.0), max_hp)
 	if hp <= 0.0:
 		_die()
+
+
+func _enrage() -> void:
+	GameSpeed.hit_stop(0.2, true)
+	Sfx.play(&"warning")
+	EventBus.announce.emit("THE LEVIATHAN IS ENRAGED")
+	var cam := get_viewport().get_camera_2d()
+	if cam and cam.has_method(&"shake"):
+		cam.call(&"shake", 14.0, 0.5)
 
 
 func phase_two() -> bool:
@@ -213,6 +228,7 @@ func _fire_ring() -> void:
 		var dir := Vector2.from_angle(TAU * i / n + offset)
 		var orb := PoolManager.acquire(ORB, root) as EnemyOrb
 		orb.launch(global_position + dir * head_radius, dir, 135.0 if phase_two() else 115.0, 12.0)
+	Sfx.play(&"orb", 0.8, 6.0)
 
 
 func _die() -> void:

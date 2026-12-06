@@ -31,11 +31,17 @@ func _ready() -> void:
 	EventBus.revive_answered.connect(_on_revive_answered)
 	EventBus.boss_defeated.connect(_on_boss_defeated)
 	PoolManager.prewarm(PEARL, 200)
+	PoolManager.prewarm(preload("res://scenes/fx/damage_number.tscn"), 60)
+	EventBus.xp_collected.connect(func(_a: int) -> void: Sfx.play_pearl())
+	EventBus.player_leveled_up.connect(func(_l: int) -> void: Sfx.play(&"levelup"))
+	EventBus.announce.connect(func(_t: String) -> void: Sfx.play(&"warning"))
+	Sfx.play_ambient(-12.0)
 	_hud.show_debug = OS.is_debug_build()
 
 
 func _on_enemy_killed(_id: StringName, at: Vector2, xp: int) -> void:
 	_kills += 1
+	Sfx.play(&"kill")
 	# Deferred: kills arrive from physics callbacks, where a pool miss can't add an Area2D.
 	_drop_pearl.call_deferred(at, xp)
 
@@ -46,6 +52,8 @@ func _drop_pearl(at: Vector2, xp: int) -> void:
 
 
 func _on_boss_defeated(_id: StringName, at: Vector2, is_final: bool) -> void:
+	GameSpeed.hit_stop(0.3 if is_final else 0.18, true)
+	Sfx.play(&"victory" if is_final else &"boom")
 	if is_final:
 		await get_tree().create_timer(victory_pause, false).timeout
 		_end_run(true)
@@ -71,6 +79,7 @@ func _on_revive_answered(accepted: bool) -> void:
 		return
 	get_tree().paused = false
 	_player.revive()
+	Sfx.play(&"revive")
 	_clear_pulse()
 
 

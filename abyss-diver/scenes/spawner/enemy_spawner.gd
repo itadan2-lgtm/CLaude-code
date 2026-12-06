@@ -16,6 +16,7 @@ const CELL := 32.0
 @export var separation_strength: float = 70.0
 
 var _spawn_left: float = 0.5
+var _tick: int = 0
 ## 0..1 multiplier on max_alive. The director lowers it while a boss is out.
 var crowd_scale: float = 1.0
 
@@ -29,8 +30,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var step := wave_table.step_at(director.elapsed)
 	var active := _active_enemies()
-	_separate(active)
-	_recycle_far(active)
+	# Separation is the spawner's biggest cost; pushes change slowly, so every other
+	# tick is plenty (each enemy keeps applying its last push in between).
+	_tick += 1
+	if _tick % 2 == 0:
+		_separate(active)
+	elif _tick % 10 == 1:
+		_recycle_far(active)
 	_spawn_left -= delta
 	if _spawn_left > 0.0 or step == null:
 		return

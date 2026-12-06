@@ -13,6 +13,7 @@ EventBus="*res://autoload/event_bus.gd"
 PoolManager="*res://autoload/pool_manager.gd"
 GameSpeed="*res://autoload/game_speed.gd"
 Monetization="*res://autoload/monetization.gd"
+Sfx="*res://autoload/sfx.gd"
 SaveData="*res://autoload/save_data.gd"
 
 [display]

@@ -2,9 +2,16 @@
 # Everything that outlives a dive: Salvage, permanent upgrades, gear, divers, and the
 # daily systems (streak, AFK chest, free chest, first-dive bonus, energy).
 # Clock: now() is the system's unix time plus `debug_time_offset`, so tests can skip days.
+# Stored as JSON with a schema version: bump SCHEMA and add a step to _migrate() when the
+# shape changes. Older ConfigFile saves (user://save.cfg) are imported once.
 extends Node
 
-const PATH := "user://save.cfg"
+const PATH := "user://save.json"
+const LEGACY_PATH := "user://save.cfg"
+const SCHEMA := 1
+const KEYS: Array[String] = ["salvage", "best_depth", "leviathan_kills", "upgrades", "owned_gear",
+	"equipped", "owned_divers", "diver", "streak_day", "streak_last", "streak_freezes", "afk_since",
+	"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today", "sound_on"]
 const ENERGY_CAP := 5
 const ENERGY_REGEN := 1800.0  ## seconds per energy
 const AFK_CAP_HOURS := 12.0
@@ -30,6 +37,7 @@ var energy: int = ENERGY_CAP
 var energy_since: float = 0.0  # time the next regen counts from
 var ad_day: int = -1
 var ads_today: Dictionary = {}
+var sound_on := true
 var debug_time_offset: float = 0.0
 var path := PATH  ## tests point this somewhere else
 
@@ -48,42 +56,90 @@ func today() -> int:
 
 
 func load_game() -> void:
-	var cfg := ConfigFile.new()
-	var fresh := cfg.load(path) != OK
-	var g := func(key: String, def: Variant) -> Variant: return cfg.get_value("meta", key, def)
-	salvage = g.call("salvage", 0)
-	best_depth = g.call("best_depth", 0.0)
-	leviathan_kills = g.call("leviathan_kills", 0)
-	upgrades = g.call("upgrades", {})
-	owned_gear = g.call("owned_gear", [])
-	equipped = g.call("equipped", {&"mod": &"", &"suit": &""})
-	owned_divers = g.call("owned_divers", [&"diver"])
-	diver = g.call("diver", &"diver")
-	streak_day = g.call("streak_day", 0)
-	streak_last = g.call("streak_last", -1)
-	streak_freezes = g.call("streak_freezes", 1)
-	afk_since = g.call("afk_since", now() if fresh else 0.0)
-	free_chest_day = g.call("free_chest_day", -1)
-	first_dive_day = g.call("first_dive_day", -1)
-	energy = g.call("energy", ENERGY_CAP)
-	energy_since = g.call("energy_since", now())
-	ad_day = g.call("ad_day", -1)
-	ads_today = g.call("ads_today", {})
+	var data := _read()
+	var fresh := data.is_empty()
+	var g := func(key: String, def: Variant) -> Variant: return data.get(key, def)
+	salvage = int(g.call("salvage", 0))
+	best_depth = float(g.call("best_depth", 0.0))
+	leviathan_kills = int(g.call("leviathan_kills", 0))
+	upgrades = _names_dict(g.call("upgrades", {}), true)
+	owned_gear = _names(g.call("owned_gear", []))
+	equipped = _names_dict(g.call("equipped", {"mod": "", "suit": ""}), false)
+	owned_divers = _names(g.call("owned_divers", ["diver"]))
+	diver = StringName(g.call("diver", "diver"))
+	streak_day = int(g.call("streak_day", 0))
+	streak_last = int(g.call("streak_last", -1))
+	streak_freezes = int(g.call("streak_freezes", 1))
+	afk_since = float(g.call("afk_since", now() if fresh else 0.0))
+	free_chest_day = int(g.call("free_chest_day", -1))
+	first_dive_day = int(g.call("first_dive_day", -1))
+	energy = int(g.call("energy", ENERGY_CAP))
+	energy_since = float(g.call("energy_since", now()))
+	ad_day = int(g.call("ad_day", -1))
+	ads_today = _names_dict(g.call("ads_today", {}), true)
+	sound_on = bool(g.call("sound_on", true))
 	_regen_energy()
+	Sfx.enabled = sound_on
+
+
+func _read() -> Dictionary:
+	if FileAccess.file_exists(path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed is Dictionary:
+			return _migrate(parsed)
+		push_warning("SaveData: %s is not valid JSON, starting fresh" % path)
+		return {}
+	if path == PATH and FileAccess.file_exists(LEGACY_PATH):
+		var cfg := ConfigFile.new()
+		if cfg.load(LEGACY_PATH) == OK:
+			var data := {}
+			for key in cfg.get_section_keys("meta"):
+				data[key] = cfg.get_value("meta", key)
+			return data
+	return {}
+
+
+## Brings older save shapes up to SCHEMA. Returns the "meta" block.
+func _migrate(doc: Dictionary) -> Dictionary:
+	var schema := int(doc.get("schema", 1))
+	var meta: Dictionary = doc.get("meta", {})
+	if schema > SCHEMA:
+		push_warning("SaveData: save is from a newer version (schema %d)" % schema)
+	# schema 1 is current: nothing to do yet. Future: `if schema < 2: meta[...] = ...`
+	return meta
+
+
+func _names(a: Array) -> Array:
+	return a.map(func(v: Variant) -> StringName: return StringName(str(v)))
+
+
+func _names_dict(d: Dictionary, numeric: bool) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[StringName(str(k))] = int(d[k]) if numeric else StringName(str(d[k]))
+	return out
 
 
 func save() -> void:
-	var cfg := ConfigFile.new()
-	for key in ["salvage", "best_depth", "leviathan_kills", "upgrades", "owned_gear", "equipped",
-			"owned_divers", "diver", "streak_day", "streak_last", "streak_freezes", "afk_since",
-			"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today"]:
-		cfg.set_value("meta", key, get(key))
-	cfg.save(path)
+	var meta := {}
+	for key in KEYS:
+		meta[key] = get(key)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"schema": SCHEMA, "meta": meta}, "  "))
+		f.close()
 	changed.emit()
 
 
+func set_sound(on: bool) -> void:
+	sound_on = on
+	Sfx.enabled = on
+	save()
+
+
 func reset() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	load_game()
 
 

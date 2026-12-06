@@ -110,6 +110,10 @@ water = NodePath("../World/Backdrop/Water")
 vignette = NodePath("../Vignette/Shade")
 player = NodePath("../World/Player")
 
+[node name="Numbers" type="CanvasLayer" parent="." groups=["number_root"]]
+layer = 4
+follow_viewport_enabled = true
+
 [node name="Vignette" type="CanvasLayer" parent="."]
 layer = 5
 

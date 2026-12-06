@@ -104,3 +104,11 @@ The game now opens on the **hub** (`scenes/hub/hub.tscn`). Everything it sells i
 - **Energy:** 5 max, each dive costs 1, and you get 1 back every 30 min. An ad gives +2, twice a day.
 
 `SaveData.debug_time_offset` shifts the clock, so tests can skip days.
+
+## Build step 6: game feel, sound, save format, performance
+
+- **Crits:** 8% chance for ×2 damage, shown as a gold "77!" with a ping and a short **hit-stop**. Hit-stop also fires when you get hurt (50 ms), when a titan dies (180 ms), when the Leviathan enrages and when it dies (300 ms). `GameSpeed.hit_stop()` runs on real time, so it feels the same at 1× and 2×.
+- **Damage numbers:** pooled and capped at 70 on screen (crits always show). They sit on their own canvas layer, so the midnight darkness doesn't dim them.
+- **Sound:** `Sfx.play(&"kill")`, with 19 placeholder sounds synthesised by `tools/sfx_synth.py`. Run `python3 tools/sfx_synth.py` to regenerate them. Each sound has a minimum gap and a little random pitch. Pearl pickups climb in pitch while you chain them. There's an ambient drone loop in the run and the hub, and the hub has a sound toggle.
+- **Save:** `user://save.json` with `{"schema": 1, "meta": {...}}`. Old `save.cfg` saves are imported automatically.
+- **Performance (headless worst case: about 170 enemies, three evolved weapons, about 200 pearls):** total CPU is about 1.4 ms per frame on a desktop core, down from 1.7 ms. Crowd separation now runs every other tick. GPU cost (additive glows, water shader) still needs measuring on a real Android device.

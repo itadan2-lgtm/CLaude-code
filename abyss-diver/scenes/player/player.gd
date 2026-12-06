@@ -185,6 +185,8 @@ func take_damage(amount: float) -> void:
 	_invuln_left = invulnerability_time
 	_flash()
 	_camera.shake(6.0, 0.18)
+	Sfx.play(&"hurt")
+	GameSpeed.hit_stop(0.05, true)
 	EventBus.player_damaged.emit(hp, get_max_hp())
 	if hp <= 0.0:
 		_die()

@@ -131,6 +131,7 @@ func _spit(dir: Vector2) -> void:
 		return
 	var orb := PoolManager.acquire(ORB, root) as EnemyOrb
 	orb.launch(global_position + dir * data.radius, dir, data.orb_speed, data.orb_damage)
+	Sfx.play(&"orb")
 	_body.scale = Vector2(data.sprite_scale * 1.25, data.sprite_scale * 0.8)  # recoil squash
 
 
@@ -225,6 +226,9 @@ func push(velocity_change: Vector2) -> void:
 func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO, knock: float = 220.0) -> void:
 	if not _alive:
 		return
+	var r := Combat.roll(amount)
+	amount = r[0]
+	Combat.feedback(get_tree(), global_position - Vector2(0, data.radius), amount, r[1], data.is_boss)
 	hp -= amount
 	_knockback += hit_direction * knock * (1.0 - data.knockback_resist)
 	_flash()
