@@ -9,6 +9,10 @@ const CRIT_MULT := 2.0
 const MAX_NUMBERS := 70  ## beyond this, only crits get a number
 const NUMBER := preload("res://scenes/fx/damage_number.tscn")
 
+## Where the hit being dealt right now comes from: &"" = a weapon, else a graft effect
+## (&"arc", &"cloud", &"shard", &"spike", &"lure"). Set around take_damage calls.
+static var source: StringName = &""
+
 
 ## Returns [final_amount, is_crit].
 static func roll(amount: float) -> Array:

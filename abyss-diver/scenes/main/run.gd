@@ -21,6 +21,8 @@ const BURST := preload("res://scenes/fx/death_burst.tscn")
 var _kills: int = 0
 var _titans: int = 0
 var _ended := false
+var _elites: int = 0
+var grafts: GraftSystem
 
 
 func _ready() -> void:
@@ -30,6 +32,17 @@ func _ready() -> void:
 	EventBus.player_died.connect(_on_player_died)
 	EventBus.revive_answered.connect(_on_revive_answered)
 	EventBus.boss_defeated.connect(_on_boss_defeated)
+	EventBus.elite_killed.connect(_on_elite_killed)
+	grafts = GraftSystem.new()
+	grafts.name = "GraftSystem"
+	grafts.player = _player
+	grafts.levels = _levels
+	add_child(grafts)
+	var panel := preload("res://scenes/ui/graft/graft_panel.gd").new()
+	panel.name = "GraftPanel"
+	panel.setup(grafts)
+	$UIManager.add_child(panel)
+	$UIManager.move_child(panel, $UIManager/RevivePanel.get_index())
 	PoolManager.prewarm(PEARL, 200)
 	PoolManager.prewarm(preload("res://scenes/fx/damage_number.tscn"), 60)
 	EventBus.xp_collected.connect(func(_a: int) -> void: Sfx.play_pearl())
@@ -49,6 +62,13 @@ func _on_enemy_killed(_id: StringName, at: Vector2, xp: int) -> void:
 func _drop_pearl(at: Vector2, xp: int) -> void:
 	var pearl := PoolManager.acquire(PEARL, _pickups) as Pearl
 	pearl.drop(at, xp)
+
+
+func _on_elite_killed(organ_id: StringName, at: Vector2) -> void:
+	_elites += 1
+	GameSpeed.hit_stop(0.12, true)
+	Sfx.play(&"boom", 1.2)
+	OrganPickup.drop.call_deferred(_pickups, at, organ_id)
 
 
 func _on_boss_defeated(_id: StringName, at: Vector2, is_final: bool) -> void:

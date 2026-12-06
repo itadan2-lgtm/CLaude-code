@@ -12,7 +12,7 @@ const SCHEMA := 1
 const KEYS: Array[String] = ["salvage", "best_depth", "leviathan_kills", "upgrades", "owned_gear",
 	"equipped", "owned_divers", "diver", "streak_day", "streak_last", "streak_freezes", "afk_since",
 	"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today", "sound_on",
-	"last_depth", "dives"]
+	"last_depth", "dives", "modules"]
 const ENERGY_CAP := 5
 const ENERGY_REGEN := 1800.0  ## seconds per energy
 const AFK_CAP_HOURS := 12.0
@@ -41,6 +41,7 @@ var ads_today: Dictionary = {}
 var sound_on := true
 var last_depth: float = -1.0  ## -1 until the first dive
 var dives: int = 0
+var modules: Dictionary = {}  # station module id -> level
 var debug_time_offset: float = 0.0
 var path := PATH  ## tests point this somewhere else
 
@@ -83,6 +84,7 @@ func load_game() -> void:
 	sound_on = bool(g.call("sound_on", true))
 	last_depth = float(g.call("last_depth", -1.0))
 	dives = int(g.call("dives", 0))
+	modules = _names_dict(g.call("modules", {}), true)
 	_regen_energy()
 	Sfx.enabled = sound_on
 
@@ -344,6 +346,15 @@ func spend_energy() -> bool:
 func add_energy(amount: int) -> void:
 	energy = energy + amount  # refills may overfill past the cap
 	save()
+
+
+## Graft slots in a dive: 2, plus the Bio Lab's levels (station module).
+func graft_slots() -> int:
+	return 2 + module_level(&"lab")
+
+
+func module_level(id: StringName) -> int:
+	return int(modules.get(id, 0))
 
 
 func daily_ads_left(placement: StringName) -> int:

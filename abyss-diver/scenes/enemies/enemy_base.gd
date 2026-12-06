@@ -31,6 +31,12 @@ var _lunge_left: float = 0.0
 var _dash_dir := Vector2.ZERO
 var _slam_left: float = 0.0
 var _slamming: float = 0.0  ## > 0 while rooted for a slam
+var elite := false  ## bigger, tougher, glows in its organ's colour, drops the organ
+var organ: StringName = &""
+var radius: float = 9.0
+var _sprite_scale: float = 2.0
+var _crown: Node2D
+var _base_hp_mult: float = 1.0
 
 @onready var _body: Sprite2D = $Body
 @onready var _glow: Sprite2D = $Glow
@@ -40,11 +46,16 @@ var _slamming: float = 0.0  ## > 0 while rooted for a slam
 
 
 ## Call right after PoolManager.acquire().
-func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
+func setup(enemy: EnemyData, hp_mult: float, target: Node2D, is_elite := false) -> void:
 	data = enemy
-	_hp_mult = hp_mult
-	hp = enemy.max_hp * hp_mult
-	contact_damage = enemy.contact_damage
+	elite = is_elite and GraftCatalog.organ_for(enemy.id) != &""
+	organ = GraftCatalog.organ_for(enemy.id) if elite else &""
+	_base_hp_mult = hp_mult
+	_hp_mult = hp_mult * (7.0 if elite else 1.0)
+	hp = enemy.max_hp * _hp_mult
+	radius = enemy.radius * (1.5 if elite else 1.0)
+	_sprite_scale = enemy.sprite_scale * (1.6 if elite else 1.0)
+	contact_damage = enemy.contact_damage * (1.4 if elite else 1.0)
 	_target = target
 	_knockback = Vector2.ZERO
 	separation = Vector2.ZERO
@@ -55,7 +66,7 @@ func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
 	_tell.visible = false
 	_slam_left = enemy.slam_interval * 0.6
 	_slamming = 0.0
-	_shape.radius = enemy.radius
+	_shape.radius = radius
 	_body.texture = enemy.texture
 	_body.hframes = enemy.hframes
 	_body.frame = 0
@@ -63,7 +74,13 @@ func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
 	_body.scale = Vector2.ONE * enemy.sprite_scale
 	_glow.modulate = enemy.glow_color
 	_glow.scale = Vector2.ONE * (enemy.glow_size / float(_glow.texture.get_width()))
+	if elite:
+		_glow.modulate = Color(GraftCatalog.organ(organ)["color"], 0.8)
+		_glow.scale *= 2.4
+	_set_crown()
 	_alive = true
+	if elite:
+		EventBus.elite_spawned.emit(self, organ)
 	if enemy.is_boss:
 		EventBus.boss_spawned.emit(self, enemy.display_name)
 		EventBus.boss_health_changed.emit(hp, get_max_hp())
@@ -80,7 +97,7 @@ func is_alive() -> bool:
 
 
 func get_hit_radius() -> float:
-	return data.radius
+	return radius
 
 
 func get_max_hp() -> float:
@@ -130,9 +147,9 @@ func _spit(dir: Vector2) -> void:
 	if root == null:
 		return
 	var orb := PoolManager.acquire(ORB, root) as EnemyOrb
-	orb.launch(global_position + dir * data.radius, dir, data.orb_speed, data.orb_damage)
+	orb.launch(global_position + dir * radius, dir, data.orb_speed, data.orb_damage)
 	Sfx.play(&"orb")
-	_body.scale = Vector2(data.sprite_scale * 1.25, data.sprite_scale * 0.8)  # recoil squash
+	_body.scale = Vector2(_sprite_scale * 1.25, _sprite_scale * 0.8)  # recoil squash
 
 
 func _lunger(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
@@ -196,7 +213,7 @@ func _boss_slam(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
 
 func _on_slam() -> void:
 	_glow.modulate = data.glow_color
-	_body.scale = Vector2(data.sprite_scale * 1.3, data.sprite_scale * 0.75)
+	_body.scale = Vector2(_sprite_scale * 1.3, _sprite_scale * 0.75)
 	var cam := get_viewport().get_camera_2d()
 	if cam and cam.has_method(&"shake"):
 		cam.call(&"shake", 10.0, 0.3)
@@ -211,16 +228,18 @@ func _animate(delta: float, dir: Vector2) -> void:
 		_body.flip_h = face.x > 0.0 if data.behavior != EnemyData.Behavior.CHASE else face.x < 0.0
 	if data.bob_amount > 0.0:
 		var s := sin(_anim_time * 6.0) * data.bob_amount
-		_body.scale = Vector2(data.sprite_scale * (1.0 + s), data.sprite_scale * (1.0 - s))
+		_body.scale = Vector2(_sprite_scale * (1.0 + s), _sprite_scale * (1.0 - s))
 	else:
-		_body.scale = _body.scale.move_toward(Vector2.ONE * data.sprite_scale, delta * 4.0)
+		_body.scale = _body.scale.move_toward(Vector2.ONE * _sprite_scale, delta * 4.0)
 	if _lunge != Lunge.TELL and _slamming <= 0.0:
-		_glow.modulate.a = data.glow_color.a * (0.8 + 0.2 * sin(_anim_time * 3.0))
+		_glow.modulate.a = (0.8 if elite else data.glow_color.a) * (0.8 + 0.2 * sin(_anim_time * 3.0))
+	if elite and _crown:
+		_crown.queue_redraw()
 
 
 ## A continuous shove (vortex pulls, currents). Scaled by knockback resistance.
 func push(velocity_change: Vector2) -> void:
-	_knockback += velocity_change * (1.0 - data.knockback_resist)
+	_knockback += velocity_change * (1.0 - data.knockback_resist) * (0.4 if elite else 1.0)
 
 
 func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO, knock: float = 220.0) -> void:
@@ -228,8 +247,9 @@ func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO, knock: fl
 		return
 	var r := Combat.roll(amount)
 	amount = r[0]
-	Combat.feedback(get_tree(), global_position - Vector2(0, data.radius), amount, r[1], data.is_boss)
+	Combat.feedback(get_tree(), global_position - Vector2(0, radius), amount, r[1], data.is_boss)
 	hp -= amount
+	EventBus.enemy_hit.emit(self, amount, global_position)
 	_knockback += hit_direction * knock * (1.0 - data.knockback_resist)
 	_flash()
 	if data.is_boss:
@@ -244,10 +264,14 @@ func _die() -> void:
 	var fx_root := get_tree().get_first_node_in_group(&"fx_root")
 	if fx_root:
 		var burst := PoolManager.acquire(BURST, fx_root) as DeathBurst
-		burst.play(global_position, data.death_color, data.sprite_scale * 6.0)
+		burst.play(global_position, data.death_color, _sprite_scale * 6.0)
 	if data.behavior == EnemyData.Behavior.SPLITTER and data.split_into:
 		_split.call_deferred(global_position)
-	EventBus.enemy_killed.emit(data.id, global_position, data.xp)
+	EventBus.enemy_killed.emit(data.id, global_position, data.xp * (10 if elite else 1))
+	if elite:
+		EventBus.elite_killed.emit(organ, global_position)
+		elite = false
+		_set_crown()
 	if data.is_boss:
 		EventBus.boss_defeated.emit(data.id, global_position, false)
 	PoolManager.release(self)
@@ -258,8 +282,30 @@ func dissolve() -> void:
 	if not _alive:
 		return
 	_alive = false
+	elite = false
+	_set_crown()
 	_tell.visible = false
 	PoolManager.release(self)
+
+
+## Elites wear a slowly turning ring of organ-coloured motes, so they read at a glance.
+func _set_crown() -> void:
+	if _crown == null:
+		if not elite:
+			return
+		_crown = Node2D.new()
+		_crown.material = preload("res://assets/fx/additive_unshaded.tres")
+		_crown.draw.connect(func() -> void:
+			if not elite:
+				return
+			var col: Color = GraftCatalog.organ(organ)["color"]
+			var t := _anim_time
+			for i in 6:
+				var a := t * 1.2 + TAU * i / 6.0
+				_crown.draw_circle(Vector2.from_angle(a) * (radius + 10.0), 2.5, Color(col, 0.85))
+			_crown.draw_arc(Vector2.ZERO, radius + 10.0, 0, TAU, 32, Color(col, 0.25), 1.5))
+		add_child(_crown)
+	_crown.visible = elite
 
 
 func _split(at: Vector2) -> void:
@@ -269,7 +315,7 @@ func _split(at: Vector2) -> void:
 		var child := PoolManager.acquire(_self_scene, get_parent()) as EnemyBase
 		var out := Vector2.from_angle(TAU * i / data.split_count + randf() * 0.6)
 		child.global_position = at + out * 8.0
-		child.setup(data.split_into, _hp_mult, _target)
+		child.setup(data.split_into, _base_hp_mult, _target)
 		child._knockback = out * 260.0
 
 

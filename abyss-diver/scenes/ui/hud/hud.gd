@@ -31,6 +31,10 @@ var _boss_ratio: float = 0.0
 var _boss_shown: float = 0.0
 var _boss_visible := false
 var _banner: Label
+var _grafts: Array = []  # GraftSystem.slots
+var _hybrid_label: Label
+var _elites: Array[Node2D] = []
+var _t: float = 0.0
 
 
 func _ready() -> void:
@@ -55,6 +59,10 @@ func _ready() -> void:
 		_boss_visible = false
 		_boss_name.visible = false)
 	EventBus.announce.connect(_announce)
+	EventBus.grafts_changed.connect(func(slots: Array, hybrids: Array) -> void:
+		_grafts = slots
+		_hybrid_label.text = "  ".join(hybrids.map(func(h: Dictionary) -> String: return String(h["name"]).to_upper())))
+	EventBus.elite_spawned.connect(func(e: Node2D, _o: StringName) -> void: _elites.append(e))
 
 
 func _build() -> void:
@@ -79,8 +87,9 @@ func _build() -> void:
 	_depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_depth_label.size.x = 64
 	_build_fast_forward()
-	_debug_label = _label(Vector2(12, 52), 13, Color(0.7, 0.8, 0.9, 0.8))
+	_debug_label = _label(Vector2(12, 112), 13, Color(0.7, 0.8, 0.9, 0.8))
 	_debug_label.visible = show_debug
+	_hybrid_label = _label(Vector2(12, 82), 11, Color("FFC95A"))
 	_boss_name = _label(Vector2(0, 104), 16, Color("FF8A94"))
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_name.visible = false
@@ -187,6 +196,7 @@ func _on_depth(depth_m: float, max_depth_m: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
 	_xp_shown = move_toward(_xp_shown, _xp_ratio, delta * 2.5)
 	var bottom := size.y - GAUGE_BOTTOM_MARGIN
 	var marker_y := lerpf(GAUGE_TOP, bottom, _depth / _max_depth)
@@ -215,6 +225,8 @@ func _draw() -> void:
 	# Kill counter diamond, left of the number
 	var k := Vector2(size.x - 154.0 + 90.0 - _kills_label.get_minimum_size().x - 12.0, 31.0)
 	draw_polyline(PackedVector2Array([k + Vector2(-7, 0), k + Vector2(0, -7), k + Vector2(7, 0), k + Vector2(0, 7), k + Vector2(-7, 0)]), Color("E58CFF"), 2.0)
+	_draw_grafts()
+	_draw_elite_arrows()
 	# Depth gauge
 	var x := size.x - 18.0
 	var bottom := size.y - GAUGE_BOTTOM_MARGIN
@@ -231,3 +243,44 @@ func _draw() -> void:
 	var eye := Vector2(x, bottom + 22)
 	draw_circle(eye, 9.0, Color(0.9, 0.2, 0.3, 0.25 + 0.15 * sin(Time.get_ticks_msec() / 400.0)))
 	draw_circle(eye, 3.5, Color(1.0, 0.45, 0.35))
+
+
+## Graft slots under the level: empty rings, or the organ's colour with tier pips.
+func _draw_grafts() -> void:
+	for i in _grafts.size():
+		var c := Vector2(26 + i * 34, 64)
+		var s: Dictionary = _grafts[i]
+		draw_circle(c, 13.0, Color(0.02, 0.06, 0.1, 0.85))
+		if s.is_empty():
+			draw_arc(c, 13.0, 0, TAU, 24, Color(CYAN, 0.25), 1.5)
+			continue
+		var col: Color = GraftCatalog.organ(s["id"])["color"]
+		var pulse := 0.75 + 0.25 * sin(_t * 3.0 + i)
+		draw_circle(c, 18.0, Color(col, 0.12 * pulse))
+		draw_circle(c, 7.0, Color(col, 0.9))
+		draw_arc(c, 13.0, 0, TAU, 24, col, 2.0)
+		for k in int(s["tier"]):
+			draw_circle(c + Vector2(-6 + k * 6, 17), 2.0, col)
+
+
+## Elites off-screen get an arrow on the screen edge in their organ's colour.
+func _draw_elite_arrows() -> void:
+	var xf := get_viewport().get_canvas_transform()
+	var rect := Rect2(Vector2.ZERO, size).grow(-26)
+	for e in _elites.duplicate():
+		if not is_instance_valid(e) or not e.get(&"elite"):
+			_elites.erase(e)
+			continue
+		var p: Vector2 = xf * e.global_position
+		if Rect2(Vector2.ZERO, size).has_point(p):
+			continue
+		var center := size * 0.5
+		var dir := (p - center).normalized()
+		var k := minf(absf(rect.size.x * 0.5 / maxf(absf(dir.x), 0.001)), absf(rect.size.y * 0.5 / maxf(absf(dir.y), 0.001)))
+		var at := center + dir * k
+		var col: Color = GraftCatalog.organ(e.get(&"organ"))["color"]
+		var bob := 3.0 * sin(_t * 6.0)
+		var tip := at + dir * bob
+		draw_circle(tip, 16.0, Color(col, 0.15))
+		draw_colored_polygon(PackedVector2Array([tip + dir * 12.0, tip + dir.orthogonal() * 8.0 - dir * 6.0,
+			tip - dir.orthogonal() * 8.0 - dir * 6.0]), col)

@@ -33,4 +33,14 @@ signal revive_answered(accepted: bool)
 signal run_ended(summary: Dictionary)  # see Run._summary()
 signal announce(text: String)  # big centred banner (boss warnings)
 signal reroll_requested()
+
+# Grafts (see GraftSystem)
+signal enemy_hit(enemy: Node2D, amount: float, at: Vector2)  # Combat.source says by what
+signal player_hurt(amount: float)
+signal elite_spawned(enemy: Node2D, organ_id: StringName)
+signal elite_killed(organ_id: StringName, at: Vector2)
+signal organ_collected(organ_id: StringName)
+signal graft_offered(organ_id: StringName)
+signal graft_answered(slot_index: int)  # -1 = dissolve it for a heal
+signal grafts_changed(slots: Array, hybrids: Array)
 @warning_ignore_restore("unused_signal")

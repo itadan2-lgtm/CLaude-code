@@ -183,6 +183,7 @@ func take_damage(amount: float) -> void:
 		return
 	hp = maxf(hp - amount, 0.0)
 	_invuln_left = invulnerability_time
+	EventBus.player_hurt.emit(amount)
 	_flash()
 	_camera.shake(6.0, 0.18)
 	Sfx.play(&"hurt")

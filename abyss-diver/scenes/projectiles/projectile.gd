@@ -10,6 +10,7 @@ var _pierce_left: int = 0
 var _life_left: float = 0.0
 var _active := false
 var _already_hit: Dictionary[int, bool] = {}
+var tag: StringName = &""  ## Combat.source for this projectile's hits (graft shards)
 
 
 func _ready() -> void:
@@ -31,6 +32,8 @@ func launch(from: Vector2, direction: Vector2, speed: float, damage: float,
 
 func _on_released() -> void:
 	_active = false
+	tag = &""
+	modulate = Color.WHITE
 	set_deferred(&"monitoring", false)
 
 
@@ -50,7 +53,10 @@ func _on_area_entered(area: Area2D) -> void:
 	if _already_hit.has(id):
 		return
 	_already_hit[id] = true
+	var prev := Combat.source
+	Combat.source = tag
 	area.call(&"take_damage", _damage, _velocity.normalized())
+	Combat.source = prev
 	_pierce_left -= 1
 	if _pierce_left < 0:
 		PoolManager.release(self)

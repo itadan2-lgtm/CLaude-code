@@ -59,17 +59,31 @@ func _spawn(step: WaveStep) -> void:
 	spawn_enemy(step.pick_enemy(), step.hp_mult)
 
 
-func spawn_enemy(enemy: EnemyData, hp_mult: float, at: Variant = null) -> EnemyBase:
+func spawn_enemy(enemy: EnemyData, hp_mult: float, at: Variant = null, elite := false) -> EnemyBase:
 	var e := PoolManager.acquire(enemy_scene, enemies_root) as EnemyBase
 	e.global_position = _spawn_point() if at == null else at
-	e.setup(enemy, hp_mult, target)
+	e.setup(enemy, hp_mult, target, elite)
 	return e
+
+
+## An elite of one of the creatures swimming at this depth (one that has an organ).
+func spawn_elite(seconds: float) -> EnemyBase:
+	var step := wave_table.step_at(seconds)
+	if step == null:
+		return null
+	var pool: Array[EnemyData] = []
+	for i in step.enemies.size():
+		if step._weight(i) > 0.0 and GraftCatalog.organ_for(step.enemies[i].id) != &"":
+			pool.append(step.enemies[i])
+	if pool.is_empty():
+		return null
+	return spawn_enemy(pool.pick_random(), step.hp_mult, null, true)
 
 
 ## The Leviathan's arrival scatters the crowd: keep the `keep` nearest regulars,
 ## the rest dissolve into the dark (no pearls). Bosses are untouched.
 func thin_out(keep: int) -> void:
-	var regulars := _active_enemies().filter(func(e: EnemyBase) -> bool: return not e.is_boss())
+	var regulars := _active_enemies().filter(func(e: EnemyBase) -> bool: return not e.is_boss() and not e.elite)
 	regulars.sort_custom(func(a: EnemyBase, b: EnemyBase) -> bool:
 		return a.global_position.distance_squared_to(target.global_position) \
 			< b.global_position.distance_squared_to(target.global_position))
@@ -117,7 +131,7 @@ func _separate(active: Array[EnemyBase]) -> void:
 					if other == e:
 						continue
 					var d := e.position - other.position
-					var min_d := e.data.radius + other.data.radius
+					var min_d := e.radius + other.radius
 					var dist := d.length()
 					if dist < min_d and dist > 0.01:
 						push += d / dist * (min_d - dist) / min_d

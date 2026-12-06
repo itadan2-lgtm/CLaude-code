@@ -20,6 +20,8 @@ var xp: int = 0
 var _pending_levels: int = 0
 var _pending_chests: int = 0
 var _chest_open := false
+var _pending_organs: Array[StringName] = []
+var _graft_open := false
 var _offering := false
 var _taken: Dictionary[StringName, int] = {}  # upgrade id -> times picked
 var _current_offers: Array[Dictionary] = []
@@ -32,6 +34,8 @@ func _ready() -> void:
 	EventBus.chest_collected.connect(_on_chest_collected)
 	EventBus.chest_claimed.connect(_on_chest_claimed)
 	EventBus.reroll_requested.connect(_on_reroll)
+	EventBus.organ_collected.connect(_on_organ_collected)
+	EventBus.graft_answered.connect(_on_graft_answered)
 	# The starting weapon counts as level 1 of its card.
 	for u in upgrades:
 		if u.kind == UpgradeData.Kind.WEAPON and player.get_weapon(u.id):
@@ -57,7 +61,7 @@ func _on_xp(amount: int) -> void:
 
 
 func _busy() -> bool:
-	return _offering or _chest_open
+	return _offering or _chest_open or _graft_open
 
 
 func _offer() -> void:
@@ -133,7 +137,9 @@ func _on_upgrade_chosen(upgrade_id: StringName) -> void:
 
 
 func _next_draft() -> void:
-	if _pending_chests > 0:
+	if not _pending_organs.is_empty():
+		_open_graft.call_deferred()
+	elif _pending_chests > 0:
 		_open_chest.call_deferred()
 	elif _pending_levels > 0:
 		_offer.call_deferred()
@@ -144,6 +150,28 @@ func _on_reroll() -> void:
 		return
 	_current_offers = _build_offers()
 	EventBus.level_up_offered.emit(_current_offers)
+
+
+func _on_organ_collected(id: StringName) -> void:
+	_pending_organs.append(id)
+	if not _busy():
+		_open_graft.call_deferred()
+
+
+func _open_graft() -> void:
+	if _busy() or _pending_organs.is_empty():
+		return
+	_graft_open = true
+	get_tree().paused = true
+	EventBus.graft_offered.emit(_pending_organs.pop_front())
+
+
+func _on_graft_answered(_slot: int) -> void:
+	if not _graft_open:
+		return
+	_graft_open = false
+	get_tree().paused = false
+	_next_draft()
 
 
 func _on_chest_collected() -> void:

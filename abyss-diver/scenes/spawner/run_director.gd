@@ -15,6 +15,8 @@ const LEVIATHAN := preload("res://scenes/bosses/leviathan.tscn")
 @export var titan_schedule: Array[Vector2] = [Vector2(300, 1.0), Vector2(600, 2.4), Vector2(900, 4.2)]
 @export var leviathan_crowd_keep: int = 40  ## regulars left when it surfaces
 @export var warning_lead: float = 8.0  ## banner this many seconds before a boss
+@export var elite_first: float = 45.0  ## seconds until the first elite
+@export var elite_interval: float = 75.0
 @export var spawner: EnemySpawner
 @export var player: Node2D
 
@@ -25,6 +27,7 @@ var _next_titan: int = 0
 var _warned: Dictionary[int, bool] = {}
 var _leviathan_due := true
 var _bosses_alive: int = 0
+var _next_elite: float = -1.0
 
 
 func _ready() -> void:
@@ -51,6 +54,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _schedule() -> void:
+	if _next_elite < 0.0:
+		_next_elite = elite_first
+	if elapsed >= _next_elite and _leviathan_due:
+		_next_elite = maxf(_next_elite + elite_interval, elapsed + elite_interval * 0.5)
+		var e := spawner.spawn_elite(elapsed) if spawner else null
+		if e:
+			EventBus.announce.emit("A GLOWING %s HUNTS YOU" % e.data.display_name.to_upper())
 	if _next_titan < titan_schedule.size():
 		var at := titan_schedule[_next_titan].x
 		if elapsed >= at - warning_lead and not _warned.has(_next_titan):
