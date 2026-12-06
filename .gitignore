@@ -8,3 +8,6 @@ __pycache__/
 *.gif
 !docs/images/*.png
 !docs/images/*.gif
+
+# Abyss Diver web build (served by GitHub Pages from docs/)
+!docs/abyss-diver/*.png

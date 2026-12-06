@@ -13,7 +13,7 @@ const CORAL := Color("FF5A6E")
 const INK := Color("F2FAFF")
 const MUTED := Color("A9C0CC")
 const CARD_BG := Color("071628")
-const AD_MARK := "▶"  ## shown on every button that plays a rewarded ad
+const AD_MARK := "AD"  ## shown on every button that plays a rewarded ad (plain text: web builds have no glyph fallback)
 
 
 static func label(text: String, font_size: int, color: Color, title := true) -> Label:

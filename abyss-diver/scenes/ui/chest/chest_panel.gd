@@ -138,7 +138,7 @@ func _style_frame(i: int, landed: bool) -> void:
 
 func _reveal() -> void:
 	var prize := _offers[0]
-	var lines := "★ %s — %s" % [prize["name"], prize["text"]]
+	var lines := "PRIZE: %s — %s" % [prize["name"], prize["text"]]
 	for k in range(1, _offers.size()):
 		lines += "\n%s" % _offers[k]["name"]
 	_names.text = lines
