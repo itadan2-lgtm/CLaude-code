@@ -8,6 +8,7 @@ var _system: GraftSystem
 var _organ: StringName
 var _box: Control
 var _t: float = 0.0
+var _locked_until: int = 0  ## ignore taps for a moment so a stray thumb can't pick a slot
 
 
 func setup(system: GraftSystem) -> void:
@@ -71,6 +72,7 @@ func _show(id: StringName) -> void:
 	dissolve.pressed.connect(_answer.bind(-1))
 	_box.add_child(dissolve)
 	visible = true
+	_locked_until = Time.get_ticks_msec() + 350
 	_box.modulate.a = 0.0
 	_box.create_tween().tween_property(_box, ^"modulate:a", 1.0, 0.2)
 	Sfx.play(&"ding", 0.8)
@@ -133,7 +135,7 @@ func _text(t: String, pos: Vector2, width: float, font_size: int, color: Color, 
 
 
 func _answer(index: int) -> void:
-	if not visible:
+	if not visible or Time.get_ticks_msec() < _locked_until:
 		return
 	visible = false
 	_organ = &""

@@ -45,6 +45,9 @@ func _ready() -> void:
 	panel.setup(grafts)
 	$UIManager.add_child(panel)
 	$UIManager.move_child(panel, $UIManager/RevivePanel.get_index())
+	var taps := MultiTouchTaps.new()
+	taps.ui_root = $UIManager
+	add_child(taps)
 	PoolManager.prewarm(PEARL, 200)
 	PoolManager.prewarm(preload("res://scenes/fx/damage_number.tscn"), 60)
 	EventBus.xp_collected.connect(func(_a: int) -> void: Sfx.play_pearl())
