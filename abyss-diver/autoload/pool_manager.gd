@@ -12,11 +12,13 @@ const META_ACTIVE := &"_pool_active"
 var _free: Dictionary[String, Array] = {}
 var _total: Dictionary[String, int] = {}
 var _active: Dictionary[String, int] = {}
+var _all: Dictionary[String, Array] = {}  # every node made, so dead ones can be pruned
 
 
 func prewarm(scene: PackedScene, count: int) -> void:
 	var key := scene.resource_path
 	_ensure_key(key)
+	_prune(key)
 	while _total[key] < count:
 		var node := _create(scene, key)
 		_park(node)
@@ -26,11 +28,15 @@ func prewarm(scene: PackedScene, count: int) -> void:
 func acquire(scene: PackedScene, parent: Node) -> Node:
 	var key := scene.resource_path
 	_ensure_key(key)
-	var node: Node
-	if _free[key].is_empty():
+	var node: Node = null
+	while node == null and not _free[key].is_empty():
+		var candidate: Variant = _free[key].pop_back()
+		if is_instance_valid(candidate) and not (candidate as Node).is_queued_for_deletion():
+			node = candidate
+		else:
+			_prune(key)  # nodes parked inside a scene that has since been freed
+	if node == null:
 		node = _create(scene, key)
-	else:
-		node = _free[key].pop_back()
 	if node.get_parent() != parent:
 		if node.get_parent() == null:
 			parent.add_child(node)
@@ -69,8 +75,19 @@ func get_pool_size(scene: PackedScene) -> int:
 func _ensure_key(key: String) -> void:
 	if not _free.has(key):
 		_free[key] = []
+		_all[key] = []
 		_total[key] = 0
 		_active[key] = 0
+
+
+## Forget nodes that died with their scene (pooled nodes live under the run's
+## containers, so changing scene frees them along with it).
+func _prune(key: String) -> void:
+	var alive := func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Node).is_queued_for_deletion()
+	_all[key] = _all[key].filter(alive)
+	_free[key] = _free[key].filter(alive)
+	_total[key] = _all[key].size()
+	_active[key] = _all[key].filter(func(n: Node) -> bool: return n.get_meta(META_ACTIVE, false)).size()
 
 
 func _create(scene: PackedScene, key: String) -> Node:
@@ -78,6 +95,7 @@ func _create(scene: PackedScene, key: String) -> Node:
 	node.set_meta(META_KEY, key)
 	node.set_meta(META_ACTIVE, false)
 	_total[key] += 1
+	_all[key].append(node)
 	add_child(node)  # parked under the pool until first acquire
 	return node
 

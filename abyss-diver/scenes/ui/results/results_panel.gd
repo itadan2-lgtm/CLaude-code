@@ -57,16 +57,20 @@ func _ready() -> void:
 func _show(summary: Dictionary) -> void:
 	_summary = summary
 	var won: bool = summary["victory"]
-	_title.text = "LEVIATHAN SLAIN" if won else "THE DEEP TOOK YOU"
+	_title.text = "TRENCH CLEARED" if won else "THE DEEP TOOK YOU"
 	_title.add_theme_color_override(&"font_color", UiKit.GOLD if won else UiKit.INK)
 	_title.add_theme_color_override(&"font_outline_color", Color(UiKit.GOLD if won else UiKit.CYAN, 0.3))
 	_near.text = summary["near_miss"]
 	_near.add_theme_color_override(&"font_color", UiKit.GOLD if won else UiKit.CORAL)
 	var t: float = summary["time"]
 	var titans: int = summary["titans"]
-	_stats.text = "%d m deep  ·  %02d:%02d\n%d kills  ·  level %d  ·  %d %s" % [
-		int(summary["depth"]), int(t) / 60, int(t) % 60, summary["kills"], summary["level"],
-		titans, "titan" if titans == 1 else "titans"]
+	var p: int = summary.get("pressure", 0)
+	_stats.text = "%s%s  ·  %d m  ·  %02d:%02d\n%d kills  ·  level %d  ·  %d %s  ·  %d elites" % [
+		summary.get("trench", "The Shelf"), "  P%d" % p if p > 0 else "", int(summary["depth"]),
+		int(t) / 60, int(t) % 60, summary["kills"], summary["level"],
+		titans, "titan" if titans == 1 else "titans", summary.get("elites", 0)]
+	if int(summary.get("materials", 0)) > 0:
+		_stats.text += "\n+%d %s" % [summary["materials"], summary["material_name"]]
 	if summary.get("record", false):
 		_stats.text += "\nNEW DEPTH RECORD"
 	if summary.get("first_dive", false):

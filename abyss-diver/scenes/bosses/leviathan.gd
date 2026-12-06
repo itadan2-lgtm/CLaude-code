@@ -21,6 +21,13 @@ enum State { ENTER, CRUISE, SPIRAL, CHARGE_TELL, CHARGE, ERUPT, DYING }
 @export var cruise_speed: float = 150.0
 @export var orbit_radius: float = 250.0
 @export var head_radius: float = 34.0
+## Trench variants (TrenchCatalog): name, hide colours, glow accent, and how hard it hits.
+@export var display_name := "The Leviathan"
+@export var hide_tint := Color(0.13, 0.19, 0.27)
+@export var belly_tint := Color(0.22, 0.29, 0.38)
+@export var accent := Color(0.45, 0.95, 1.0)
+@export var damage_mult: float = 1.0
+@export var speed_mult: float = 1.0
 
 var hp: float
 var contact_damage: float = 22.0
@@ -60,7 +67,8 @@ func _ready() -> void:
 	_glow.draw.connect(_draw_glow)
 	_glow.z_index = 1
 	add_child(_glow)
-	EventBus.boss_spawned.emit(self, "The Leviathan")
+	contact_damage = 22.0 * damage_mult
+	EventBus.boss_spawned.emit(self, display_name)
 	EventBus.boss_health_changed.emit(hp, max_hp)
 
 
@@ -103,7 +111,7 @@ func take_damage(amount: float, _dir: Vector2 = Vector2.ZERO, _knock: float = 0.
 func _enrage() -> void:
 	GameSpeed.hit_stop(0.2, true)
 	Sfx.play(&"warning")
-	EventBus.announce.emit("THE LEVIATHAN IS ENRAGED")
+	EventBus.announce.emit("%s IS ENRAGED" % display_name.to_upper())
 	var cam := get_viewport().get_camera_2d()
 	if cam and cam.has_method(&"shake"):
 		cam.call(&"shake", 14.0, 0.5)
@@ -143,11 +151,11 @@ func _physics_process(delta: float) -> void:
 			_dash_dir = _dash_dir.slerp(to_p.normalized(), minf(delta * 3.0, 1.0))
 			if _state_t > (0.7 if phase_two() else 0.95):
 				_enter(State.CHARGE)
-				contact_damage = 30.0
+				contact_damage = 30.0 * damage_mult
 		State.CHARGE:
-			_vel = _dash_dir * (820.0 if phase_two() else 700.0)
+			_vel = _dash_dir * (820.0 if phase_two() else 700.0) * speed_mult
 			if _state_t > 0.85:
-				contact_damage = 22.0
+				contact_damage = 22.0 * damage_mult
 				_volleys -= 1
 				if _volleys > 0:
 					_enter(State.CHARGE_TELL)
@@ -161,7 +169,7 @@ func _physics_process(delta: float) -> void:
 				_fire_left = 0.22
 				var at: Vector2 = target.global_position + target.get(&"velocity") * 0.35 \
 					+ Vector2.from_angle(randf() * TAU) * randf_range(0.0, 120.0)
-				WarningCircle.spawn(get_parent(), at, 72.0, 22.0, 1.05 if phase_two() else 1.25)
+				WarningCircle.spawn(get_parent(), at, 72.0, 22.0 * damage_mult, 1.05 if phase_two() else 1.25)
 			if _volleys <= 0 and _state_t > 1.8:
 				_enter(State.CRUISE)
 		State.DYING:
@@ -227,7 +235,7 @@ func _fire_ring() -> void:
 	for i in n:
 		var dir := Vector2.from_angle(TAU * i / n + offset)
 		var orb := PoolManager.acquire(ORB, root) as EnemyOrb
-		orb.launch(global_position + dir * head_radius, dir, 135.0 if phase_two() else 115.0, 12.0)
+		orb.launch(global_position + dir * head_radius, dir, (135.0 if phase_two() else 115.0) * speed_mult, 12.0 * damage_mult)
 	Sfx.play(&"orb", 0.8, 6.0)
 
 
@@ -240,7 +248,7 @@ func _die() -> void:
 		get_tree().create_timer(0.09 * i, false).timeout.connect(func() -> void:
 			if fx:
 				var b := PoolManager.acquire(BURST, fx) as DeathBurst
-				b.play(_segs[i], CORAL if i % 3 == 0 else Color("73F2FF"), 40.0))
+				b.play(_segs[i], CORAL if i % 3 == 0 else accent, 40.0))
 	EventBus.boss_defeated.emit(&"leviathan", global_position, true)
 	var tw := create_tween()
 	tw.tween_interval(1.4)
@@ -255,8 +263,8 @@ func _seg_radius(i: int) -> float:
 
 func _draw() -> void:
 	# Body: dark hide, lit only by the diver's lamp. Drawn tail first so the head sits on top.
-	var hide := Color(0.13, 0.19, 0.27).lerp(Color.WHITE, _flash * 0.7)
-	var belly := Color(0.22, 0.29, 0.38).lerp(Color.WHITE, _flash * 0.7)
+	var hide := hide_tint.lerp(Color.WHITE, _flash * 0.7)
+	var belly := belly_tint.lerp(Color.WHITE, _flash * 0.7)
 	for i in range(SEGMENTS - 1, 0, -1):
 		var p := to_local(_segs[i])
 		var r := _seg_radius(i)
@@ -301,17 +309,17 @@ func _draw_glow() -> void:
 		_glow.draw_circle(eye, 6.0, Color(1.0, 0.45, 0.4, 0.9))
 	# Lure dangling ahead of the jaw
 	var lure := fwd * head_radius * 2.6 + side * sin(_t * 2.0) * 8.0
-	_glow.draw_line(fwd * head_radius * 0.8, lure, Color(0.45, 0.95, 1.0, 0.35), 2.0)
-	_glow.draw_circle(lure, 18.0, Color(0.45, 0.95, 1.0, 0.18 * pulse))
-	_glow.draw_circle(lure, 5.0, Color(0.7, 1.0, 1.0, 0.9))
+	_glow.draw_line(fwd * head_radius * 0.8, lure, Color(accent, 0.35), 2.0)
+	_glow.draw_circle(lure, 18.0, Color(accent, 0.18 * pulse))
+	_glow.draw_circle(lure, 5.0, Color(accent.lightened(0.5), 0.9))
 	# Faint rim so the silhouette separates from the black water
 	for i in range(SEGMENTS - 1, -1, -1):
 		var q := _glow.to_local(_segs[i])
-		_glow.draw_circle(q, _seg_radius(i) * 1.35, Color(0.3, 0.75, 0.9, 0.07))
+		_glow.draw_circle(q, _seg_radius(i) * 1.35, Color(accent.darkened(0.3), 0.07))
 	# Photophores along the flank
 	for i in range(2, SEGMENTS, 2):
 		var p := _glow.to_local(_segs[i])
-		_glow.draw_circle(p, 7.0, Color(0.45, 0.95, 1.0, 0.18 * pulse))
-		_glow.draw_circle(p, 2.5, Color(0.6, 1.0, 1.0, 0.8))
+		_glow.draw_circle(p, 7.0, Color(accent, 0.18 * pulse))
+		_glow.draw_circle(p, 2.5, Color(accent.lightened(0.4), 0.8))
 	if _state == State.SPIRAL:
 		_glow.draw_circle(Vector2.ZERO, head_radius * 1.6, Color(0.7, 0.3, 1.0, 0.18 * pulse))

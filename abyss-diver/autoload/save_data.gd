@@ -12,7 +12,8 @@ const SCHEMA := 1
 const KEYS: Array[String] = ["salvage", "best_depth", "leviathan_kills", "upgrades", "owned_gear",
 	"equipped", "owned_divers", "diver", "streak_day", "streak_last", "streak_freezes", "afk_since",
 	"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today", "sound_on",
-	"last_depth", "dives", "modules"]
+	"last_depth", "dives", "modules", "trench", "trench_best", "trench_kills", "pressure",
+	"pressure_best", "materials"]
 const ENERGY_CAP := 5
 const ENERGY_REGEN := 1800.0  ## seconds per energy
 const AFK_CAP_HOURS := 12.0
@@ -42,6 +43,12 @@ var sound_on := true
 var last_depth: float = -1.0  ## -1 until the first dive
 var dives: int = 0
 var modules: Dictionary = {}  # station module id -> level
+var trench: StringName = &"shelf"  ## the trench the next dive goes to
+var trench_best: Dictionary = {}  # trench id -> deepest metres reached
+var trench_kills: Dictionary = {}  # trench id -> times its Leviathan fell
+var pressure: Dictionary = {}  # trench id -> pressure picked for the next dive
+var pressure_best: Dictionary = {}  # trench id -> highest pressure cleared
+var materials: Dictionary = {}  # material id -> count
 var debug_time_offset: float = 0.0
 var path := PATH  ## tests point this somewhere else
 
@@ -85,6 +92,16 @@ func load_game() -> void:
 	last_depth = float(g.call("last_depth", -1.0))
 	dives = int(g.call("dives", 0))
 	modules = _names_dict(g.call("modules", {}), true)
+	trench = StringName(g.call("trench", "shelf"))
+	trench_best = _names_dict(g.call("trench_best", {}), true)
+	trench_kills = _names_dict(g.call("trench_kills", {}), true)
+	pressure = _names_dict(g.call("pressure", {}), true)
+	pressure_best = _names_dict(g.call("pressure_best", {}), true)
+	materials = _names_dict(g.call("materials", {}), true)
+	# saves from before the chart: the old single dive was The Shelf
+	if not trench_best.has(&"shelf") and best_depth > 0.0:
+		trench_best[&"shelf"] = int(best_depth)
+		trench_kills[&"shelf"] = leviathan_kills
 	_regen_energy()
 	Sfx.enabled = sound_on
 
@@ -165,16 +182,71 @@ func spend(amount: int) -> bool:
 	return true
 
 
-## Returns true when this dive set a new depth record.
-func record_dive(depth: float, killed_leviathan: bool) -> bool:
-	var record := depth > best_depth + 0.5
-	best_depth = maxf(best_depth, depth)
+## Returns true when this dive set a new depth record for its trench.
+func record_dive(depth: float, killed_leviathan: bool, trench_id: StringName = &"shelf", at_pressure := 0) -> bool:
+	var best := trench_best_depth(trench_id)
+	var record := depth > best + 0.5
+	trench_best[trench_id] = int(maxf(best, depth))
 	last_depth = depth
 	dives += 1
+	if trench_id == &"shelf":
+		best_depth = maxf(best_depth, depth)
 	if killed_leviathan:
-		leviathan_kills += 1
+		trench_kills[trench_id] = trench_kills_of(trench_id) + 1
+		pressure_best[trench_id] = maxi(int(pressure_best.get(trench_id, -1)), at_pressure)
+		if trench_id == &"shelf":
+			leviathan_kills += 1
 	save()
 	return record
+
+
+# --- The chart: trenches, pressure, materials -----------------------------------------
+
+func trench_best_depth(id: StringName) -> float:
+	return float(trench_best.get(id, 0))
+
+
+func trench_kills_of(id: StringName) -> int:
+	return int(trench_kills.get(id, 0))
+
+
+## A trench opens when the one above it has been cleared and the Sub Pen can reach it.
+func trench_unlocked(id: StringName) -> bool:
+	var i := TrenchCatalog.index_of(id)
+	if i == 0:
+		return true
+	var above: StringName = TrenchCatalog.TRENCHES[i - 1]["id"]
+	return trench_kills_of(above) > 0 and module_level(&"sub_pen") >= i
+
+
+## Highest pressure that can be picked: one above the highest cleared.
+func max_pressure(id: StringName) -> int:
+	return mini(int(pressure_best.get(id, -1)) + 1, TrenchCatalog.MAX_PRESSURE)
+
+
+func pressure_for(id: StringName) -> int:
+	return clampi(int(pressure.get(id, 0)), 0, max_pressure(id))
+
+
+func set_trench(id: StringName) -> void:
+	if trench_unlocked(id):
+		trench = id
+		save()
+
+
+func set_pressure(id: StringName, p: int) -> void:
+	pressure[id] = clampi(p, 0, max_pressure(id))
+	save()
+
+
+func material_count(id: StringName) -> int:
+	return int(materials.get(id, 0))
+
+
+func add_material(id: StringName, n: int) -> void:
+	if n > 0:
+		materials[id] = material_count(id) + n
+		save()
 
 
 ## The first dive of each day pays +50% Salvage. Call once at the end of a dive.
@@ -192,10 +264,15 @@ func upgrade_level(id: StringName) -> int:
 	return int(upgrades.get(id, 0))
 
 
+## Upgrade cap: 5, and 5 more per Machine Shop level.
+func upgrade_max(id: StringName) -> int:
+	return int(MetaCatalog.upgrade(id).get("max", 5)) + 5 * module_level(&"workshop")
+
+
 func buy_upgrade(id: StringName) -> bool:
 	var u := MetaCatalog.upgrade(id)
 	var lvl := upgrade_level(id)
-	if u.is_empty() or lvl >= int(u["max"]) or not spend(MetaCatalog.upgrade_cost(id, lvl)):
+	if u.is_empty() or lvl >= upgrade_max(id) or not spend(MetaCatalog.upgrade_cost(id, lvl)):
 		return false
 	upgrades[id] = lvl + 1
 	save()
@@ -237,6 +314,8 @@ func loadout() -> Dictionary:
 		var g := MetaCatalog.gear(equipped[slot])
 		for s in g.get("stats", {}):
 			stats[s] = stats.get(s, 0.0) + float(g["stats"][s])
+	if module_level(&"beacon") > 0:
+		stats[&"lamp"] = stats.get(&"lamp", 0.0) + [0.0, 0.12, 0.25][module_level(&"beacon")]
 	var d := MetaCatalog.diver(diver)
 	return {"weapon": d["weapon"], "tint": d["tint"], "stats": stats}
 
@@ -276,7 +355,10 @@ func claim_streak() -> int:
 
 ## AFK chest: Salvage piles up while you're away, up to 12 hours.
 func afk_rate_per_hour() -> float:
-	return 20.0 + best_depth * 0.2
+	var cleared := 0
+	for id in trench_kills:
+		cleared += 1 if int(trench_kills[id]) > 0 else 0
+	return (20.0 + minf(best_depth, 500.0) * 0.2 + 40.0 * cleared) * [1.0, 1.5, 2.0][mini(module_level(&"drone_bay"), 2)]
 
 
 func afk_hours() -> float:
@@ -355,6 +437,34 @@ func graft_slots() -> int:
 
 func module_level(id: StringName) -> int:
 	return int(modules.get(id, 0))
+
+
+## The next level's cost, or {} when the module is complete.
+func module_next(id: StringName) -> Dictionary:
+	var m := MetaCatalog.module(id)
+	var lvl := module_level(id)
+	return {} if m.is_empty() or lvl >= m["levels"].size() else m["levels"][lvl]
+
+
+func can_build(id: StringName) -> bool:
+	var n := module_next(id)
+	return not n.is_empty() and salvage >= int(n["salvage"]) and material_count(n["material"]) >= int(n["count"])
+
+
+func build_module(id: StringName) -> bool:
+	if not can_build(id):
+		return false
+	var n := module_next(id)
+	salvage -= int(n["salvage"])
+	materials[n["material"]] = material_count(n["material"]) - int(n["count"])
+	modules[id] = module_level(id) + 1
+	save()
+	return true
+
+
+## Elite spawn interval multiplier from the Sonar Mast.
+func elite_rate_mult() -> float:
+	return [1.0, 0.8, 0.65][mini(module_level(&"sonar"), 2)]
 
 
 func daily_ads_left(placement: StringName) -> int:

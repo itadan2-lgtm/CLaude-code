@@ -36,6 +36,8 @@ var _time_alive: float = 0.0
 var _flash_tween: Tween
 var _depth_light_factor: float = 1.0
 var _swim_phase: float = 0.0
+## Px/s added on top of swimming (trench currents). Doesn't build up velocity.
+var external_push := Vector2.ZERO
 
 @onready var _body: Sprite2D = $Body
 @onready var _hurtbox: Area2D = $Hurtbox
@@ -145,7 +147,10 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(input * speed, acceleration * delta)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+	var own := velocity
+	velocity += external_push
 	move_and_slide()
+	velocity = own
 	_animate_swim(delta)
 
 	if _invuln_left > 0.0:

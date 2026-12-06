@@ -13,6 +13,9 @@ const SELF_PATH := "res://scenes/enemies/enemy_base.tscn"
 enum Lunge { APPROACH, TELL, DASH, RECOVER }
 
 static var _self_scene: PackedScene
+## Set per dive from the trench and pressure (TrenchCatalog.config).
+static var damage_scale: float = 1.0
+static var speed_scale: float = 1.0
 
 var data: EnemyData
 var hp: float
@@ -55,7 +58,7 @@ func setup(enemy: EnemyData, hp_mult: float, target: Node2D, is_elite := false) 
 	hp = enemy.max_hp * _hp_mult
 	radius = enemy.radius * (1.5 if elite else 1.0)
 	_sprite_scale = enemy.sprite_scale * (1.6 if elite else 1.0)
-	contact_damage = enemy.contact_damage * (1.4 if elite else 1.0)
+	contact_damage = enemy.contact_damage * (1.4 if elite else 1.0) * damage_scale
 	_target = target
 	_knockback = Vector2.ZERO
 	separation = Vector2.ZERO
@@ -121,7 +124,7 @@ func _physics_process(delta: float) -> void:
 			move = _lunger(delta, to_target, dir)
 		EnemyData.Behavior.BOSS_SLAM:
 			move = _boss_slam(delta, to_target, dir)
-	position += (move + separation + _knockback) * delta
+	position += (move * speed_scale + separation + _knockback) * delta
 	_knockback = _knockback.move_toward(Vector2.ZERO, 900.0 * delta)
 	_animate(delta, dir)
 
@@ -147,7 +150,7 @@ func _spit(dir: Vector2) -> void:
 	if root == null:
 		return
 	var orb := PoolManager.acquire(ORB, root) as EnemyOrb
-	orb.launch(global_position + dir * radius, dir, data.orb_speed, data.orb_damage)
+	orb.launch(global_position + dir * radius, dir, data.orb_speed, data.orb_damage * damage_scale)
 	Sfx.play(&"orb")
 	_body.scale = Vector2(_sprite_scale * 1.25, _sprite_scale * 0.8)  # recoil squash
 
@@ -156,7 +159,7 @@ func _lunger(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
 	_lunge_left -= delta
 	match _lunge:
 		Lunge.APPROACH:
-			contact_damage = data.contact_damage
+			contact_damage = data.contact_damage * damage_scale
 			if to_target.length() < data.lunge_range:
 				_lunge = Lunge.TELL
 				_lunge_left = data.telegraph_time
@@ -175,14 +178,14 @@ func _lunger(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
 				_lunge_left = data.dash_time
 				_tell.visible = false
 				_body.position = Vector2.ZERO
-				contact_damage = data.contact_damage * 1.6
+				contact_damage = data.contact_damage * 1.6 * damage_scale
 			return Vector2.ZERO
 		Lunge.DASH:
 			if _lunge_left <= 0.0:
 				_lunge = Lunge.RECOVER
 				_lunge_left = data.recover_time
 				_glow.modulate = data.glow_color
-				contact_damage = data.contact_damage
+				contact_damage = data.contact_damage * damage_scale
 			return _dash_dir * data.dash_speed
 		_:
 			if _lunge_left <= 0.0:
@@ -205,7 +208,7 @@ func _boss_slam(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
 		_slamming = data.slam_tell
 		var fx := get_tree().get_first_node_in_group(&"fx_root")
 		if fx:
-			var ring := WarningCircle.spawn(fx, global_position, data.slam_radius, data.slam_damage, data.slam_tell)
+			var ring := WarningCircle.spawn(fx, global_position, data.slam_radius, data.slam_damage * damage_scale, data.slam_tell)
 			ring.on_burst = _on_slam
 		return Vector2.ZERO
 	return dir * data.move_speed

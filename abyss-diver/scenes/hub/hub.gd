@@ -12,7 +12,7 @@ const RUN_SCENE := "res://scenes/main/run.tscn"
 const DIVER_TEX := preload("res://assets/sprites/diver.png")
 const PAD := 22.0
 const TAB_H := 88.0
-const TABS := [["home", "HOME"], ["workshop", "WORKSHOP"], ["daily", "DAILY"]]
+const TABS := [["home", "HOME"], ["chart", "CHART"], ["station", "STATION"], ["workshop", "GEAR"], ["daily", "DAILY"]]
 
 var _backdrop: HubBackdrop
 var _pages: Dictionary = {}  # tab id -> Control
@@ -27,6 +27,7 @@ var _toast: Label
 var _shown_salvage: float = -1.0
 var _diver_index: int = 0
 var _slot: StringName = &"mod"
+var _chart_pick: StringName = &""  ## trench shown on the chart page
 
 
 func _ready() -> void:
@@ -141,7 +142,7 @@ func _build_tab_bar() -> void:
 		icon.position = Vector2(w * 0.5 - 16, 14)
 		icon.size = Vector2(32, 30)
 		b.add_child(icon)
-		var l := UiKit.label(TABS[i][1], 12, UiKit.MUTED)
+		var l := UiKit.label(TABS[i][1], 11, UiKit.MUTED)
 		l.position = Vector2(0, 50)
 		l.size = Vector2(w, 18)
 		b.add_child(l)
@@ -197,11 +198,19 @@ func _refresh_badges() -> void:
 	var shop := false
 	for u in MetaCatalog.UPGRADES:
 		var lvl := SaveData.upgrade_level(u["id"])
-		if lvl < int(u["max"]) and SaveData.salvage >= MetaCatalog.upgrade_cost(u["id"], lvl):
+		if lvl < SaveData.upgrade_max(u["id"]) and SaveData.salvage >= MetaCatalog.upgrade_cost(u["id"], lvl):
 			shop = true
 	(_tab_buttons["daily"]["badge"] as Control).visible = daily and _tab != "daily"
 	(_tab_buttons["workshop"]["badge"] as Control).visible = shop and _tab != "workshop"
 	(_tab_buttons["home"]["badge"] as Control).visible = false
+	var build := false
+	for m in MetaCatalog.MODULES:
+		build = build or SaveData.can_build(m["id"])
+	(_tab_buttons["station"]["badge"] as Control).visible = build and _tab != "station"
+	var fresh := false
+	for t in TrenchCatalog.TRENCHES:
+		fresh = fresh or (SaveData.trench_unlocked(t["id"]) and SaveData.trench_best_depth(t["id"]) <= 0.0 and t["id"] != &"shelf")
+	(_tab_buttons["chart"]["badge"] as Control).visible = fresh and _tab != "chart"
 
 
 func _refresh_energy() -> void:
@@ -219,15 +228,20 @@ func _refresh_energy() -> void:
 # --- Pages -------------------------------------------------------------------------
 
 func _rebuild() -> void:
-	_backdrop.best_depth = SaveData.best_depth
+	var trench := TrenchCatalog.get_trench(SaveData.trench)
+	_backdrop.set_trench(trench)
+	_backdrop.modules = SaveData.modules
+	_backdrop.best_depth = SaveData.trench_best_depth(trench["id"])
 	_backdrop.last_depth = SaveData.last_depth
-	_backdrop.leviathan_kills = SaveData.leviathan_kills
+	_backdrop.leviathan_kills = SaveData.trench_kills_of(trench["id"])
 	_backdrop.diver_tint = MetaCatalog.diver(SaveData.diver)["tint"]
 	for key in _pages:
 		for c in (_pages[key] as Control).get_children():
 			c.queue_free()
 	_dive = null
 	_build_home(_pages["home"])
+	_build_chart(_pages["chart"])
+	_build_station(_pages["station"])
 	_build_workshop(_pages["workshop"])
 	_build_daily(_pages["daily"])
 	_refresh_energy()
@@ -284,22 +298,35 @@ func _heading(page: Control, title: String, sub: String) -> void:
 
 ## The next thing worth diving for, in words.
 func _next_goal() -> String:
-	var best := int(SaveData.best_depth)
+	var t := TrenchCatalog.get_trench(SaveData.trench)
+	var best := int(SaveData.trench_best_depth(t["id"]))
+	var start := float(t["start"])
+	var span := float(t["end"]) - start
 	if SaveData.dives == 0 and best == 0:
 		return "The cable is ready. Nobody has been below the surface yet."
-	for d in [125, 250, 375]:
+	if best <= int(start):
+		return "%s: %s" % [t["name"], t["blurb"]]
+	for k in [0.25, 0.5, 0.75]:
+		var d := int(start + span * k)
 		if best < d:
 			return "Record %d m. A titan guards %d m, %d m below your best." % [best, d, d - best]
-	if SaveData.leviathan_kills == 0:
-		return "Record %d m. Something waits at 500 m. %d m to go." % [best, maxi(500 - best, 0)]
-	return "The Leviathan has fallen %d time%s. It always comes back." % [SaveData.leviathan_kills, "" if SaveData.leviathan_kills == 1 else "s"]
+	var kills := SaveData.trench_kills_of(t["id"])
+	if kills == 0:
+		return "Record %d m. %s waits at %d m." % [best, t["boss"]["name"], int(t["end"])]
+	var i := TrenchCatalog.index_of(t["id"])
+	if i + 1 < TrenchCatalog.TRENCHES.size() and not SaveData.trench_unlocked(TrenchCatalog.TRENCHES[i + 1]["id"]):
+		return "%s has fallen. Build the Sub Pen to go deeper." % t["boss"]["name"]
+	return "%s has fallen %d time%s. Raise the pressure on the chart." % [t["boss"]["name"], kills, "" if kills == 1 else "s"]
 
 
 func _build_home(page: Control) -> void:
-	var title := _text(page, "ABYSS DIVER", Vector2(PAD, 96), 360, 34, UiKit.INK)
+	var title := _text(page, "ABYSS DIVER", Vector2(PAD, 66), 360, 34, UiKit.INK)
 	title.add_theme_color_override(&"font_outline_color", Color(UiKit.CYAN, 0.25))
 	title.add_theme_constant_override(&"outline_size", 10)
-	_text(page, "SURFACE STATION  ·  DIVE NO. %d" % (SaveData.dives + 1), Vector2(PAD, 136), 360, 11, Color(UiKit.CYAN, 0.7))
+	var tr := TrenchCatalog.get_trench(SaveData.trench)
+	var p := SaveData.pressure_for(tr["id"])
+	_text(page, "%s%s  ·  DIVE NO. %d" % [String(tr["name"]).to_upper(), "  ·  PRESSURE %d" % p if p > 0 else "",
+		SaveData.dives + 1], Vector2(PAD, 106), 420, 11, Color(UiKit.CYAN, 0.7))
 	var goal := _text(page, _next_goal(), Vector2(PAD, 960 - TAB_H - 154), 496, 15, UiKit.INK, false, HORIZONTAL_ALIGNMENT_CENTER)
 	goal.size.y = 40
 	_dive = _button(page, "DESCEND", Rect2(PAD, 960 - TAB_H - 104, 540 - PAD * 2, 74), UiKit.CYAN, true, _on_dive, 30)
@@ -309,6 +336,160 @@ func _build_home(page: Control) -> void:
 	if SaveData.first_dive_day != SaveData.today():
 		var b := _text(page, "FIRST DIVE TODAY: SALVAGE x1.5", Vector2(PAD, 960 - TAB_H - 124), 496, 11, UiKit.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
 		b.size.y = 18
+
+
+func _metres(d: float) -> String:
+	var n := int(d)
+	return ("%d,%03d" % [n / 1000, n % 1000]) if n >= 1000 else "%d" % n
+
+
+func _build_chart(page: Control) -> void:
+	_heading(page, "CHART", "Four trenches. Clear one to open the next.")
+	if _chart_pick == &"":
+		_chart_pick = SaveData.trench
+	var map := HubWidgets.ChartMap.new()
+	var map_rect := Rect2(PAD - 6, 170, 508, 220)
+	var spots := [Vector2(70, 60), Vector2(190, 104), Vector2(320, 146), Vector2(450, 188)]
+	for i in TrenchCatalog.TRENCHES.size():
+		var t: Dictionary = TrenchCatalog.TRENCHES[i]
+		map.pins.append({"pos": spots[i], "color": t["boss"]["accent"], "locked": not SaveData.trench_unlocked(t["id"]),
+			"selected": t["id"] == _chart_pick, "course": t["id"] == SaveData.trench,
+			"cleared": SaveData.trench_kills_of(t["id"]) > 0})
+	_put(page, map, map_rect.position, map_rect.size)
+	for i in TrenchCatalog.TRENCHES.size():
+		var t: Dictionary = TrenchCatalog.TRENCHES[i]
+		var pin := Button.new()
+		pin.flat = true
+		pin.focus_mode = Control.FOCUS_NONE
+		pin.pressed.connect(_on_pin.bind(t["id"]))
+		_put(page, pin, map_rect.position + spots[i] - Vector2(40, 30), Vector2(80, 70))
+		var lab := _text(page, String(t["name"]).to_upper(), map_rect.position + spots[i] + Vector2(-60, 16), 120, 9,
+			Color(UiKit.INK, 0.85 if SaveData.trench_unlocked(t["id"]) else 0.4), true, HORIZONTAL_ALIGNMENT_CENTER)
+		lab.add_theme_constant_override(&"outline_size", 4)
+
+	var t := TrenchCatalog.get_trench(_chart_pick)
+	var id: StringName = t["id"]
+	var acc: Color = t["boss"]["accent"]
+	var open := SaveData.trench_unlocked(id)
+	var card := _glass(page, Rect2(PAD - 6, 402, 508, 456), acc)
+	_text(card, String(t["name"]).to_upper(), Vector2(18, 14), 330, 22, acc)
+	_text(card, "%s - %s m" % [_metres(t["start"]), _metres(t["end"])], Vector2(300, 20), 190, 12, UiKit.MUTED, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	var blurb := _text(card, t["blurb"], Vector2(18, 46), 472, 14, UiKit.INK, false)
+	blurb.size.y = 40
+	var mat: Dictionary = MetaCatalog.MATERIALS[t["material"]]
+	var lines := [
+		["HAZARD", t["hazard_text"]],
+		["BOSS", "%s  ·  %s HP" % [t["boss"]["name"], _metres(t["boss"]["hp"])]],
+		["RECORD", "%s m  ·  cleared %d time%s" % [_metres(SaveData.trench_best_depth(id)), SaveData.trench_kills_of(id), "" if SaveData.trench_kills_of(id) == 1 else "s"]],
+		["DROPS", "%s  ·  Salvage x%.1f" % [mat["name"], float(t["reward_mult"])]],
+	]
+	for k in lines.size():
+		_text(card, lines[k][0], Vector2(18, 92 + k * 24), 90, 10, Color(acc, 0.75))
+		_text(card, lines[k][1], Vector2(100, 89 + k * 24), 392, 13, UiKit.INK, false)
+	if not open:
+		var i := TrenchCatalog.index_of(id)
+		var above: Dictionary = TrenchCatalog.TRENCHES[i - 1]
+		var need := []
+		if SaveData.trench_kills_of(above["id"]) == 0:
+			need.append("defeat %s" % above["boss"]["name"])
+		if SaveData.module_level(&"sub_pen") < i:
+			need.append("build Sub Pen level %d at the station" % i)
+		var lock := _text(card, "LOCKED: " + " and ".join(need) + ".", Vector2(18, 200), 472, 14, UiKit.CORAL, false)
+		lock.size.y = 60
+		return
+	# pressure selector
+	var p := SaveData.pressure_for(id)
+	var maxp := SaveData.max_pressure(id)
+	_text(card, "PRESSURE", Vector2(18, 200), 200, 13, UiKit.GOLD)
+	var minus := _button(card, "-", Rect2(300, 194, 44, 36), UiKit.GOLD, false, _on_pressure.bind(id, -1), 18)
+	minus.disabled = p <= 0
+	_text(card, "%d" % p, Vector2(344, 198), 60, 22, UiKit.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var plus := _button(card, "+", Rect2(404, 194, 44, 36), UiKit.GOLD, false, _on_pressure.bind(id, 1), 18)
+	plus.disabled = p >= maxp
+	var ptxt := ""
+	if maxp == 0:
+		ptxt = "Clear this trench to unlock pressure. Each level stacks a new danger and pays more."
+	elif p == 0:
+		ptxt = "Up to pressure %d unlocked. Each level stacks a new danger and pays 30%% more Salvage." % maxp
+	else:
+		var mods := []
+		for k in p:
+			mods.append(TrenchCatalog.PRESSURE[k]["text"])
+		ptxt = "Salvage x%.1f.  %s." % [TrenchCatalog.pressure_reward(p), ".  ".join(mods)]
+	var pl := _text(card, ptxt, Vector2(18, 238), 472, 12, UiKit.MUTED, false)
+	pl.size.y = 110
+	if SaveData.trench == id:
+		_text(card, "COURSE SET  ·  DESCEND FROM HOME", Vector2(0, 404), 508, 12, UiKit.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_button(card, "SET COURSE", Rect2(104, 392, 300, 46), acc, true, _on_set_course.bind(id), 16)
+
+
+func _on_pin(id: StringName) -> void:
+	Sfx.play(&"click")
+	_chart_pick = id
+	_rebuild()
+
+
+func _on_pressure(id: StringName, step: int) -> void:
+	SaveData.set_pressure(id, SaveData.pressure_for(id) + step)
+
+
+func _on_set_course(id: StringName) -> void:
+	SaveData.set_trench(id)
+	_toast_text("COURSE: %s" % String(TrenchCatalog.get_trench(id)["name"]).to_upper(), UiKit.CYAN)
+
+
+func _build_station(page: Control) -> void:
+	_heading(page, "STATION", "Build onto the rig. Each module changes your dives.")
+	var mx := PAD - 6
+	for mid in MetaCatalog.MATERIALS:
+		var m: Dictionary = MetaCatalog.MATERIALS[mid]
+		var gem := HubWidgets.Gem.new()
+		gem.color = m["color"]
+		_put(page, gem, Vector2(mx, 170), Vector2(18, 22))
+		_text(page, "%d" % SaveData.material_count(mid), Vector2(mx + 22, 172), 40, 14, m["color"])
+		mx += 127
+	var cw := 250.0
+	var ch := 206.0
+	for i in MetaCatalog.MODULES.size():
+		var m: Dictionary = MetaCatalog.MODULES[i]
+		var id: StringName = m["id"]
+		var lvl := SaveData.module_level(id)
+		var levels: Array = m["levels"]
+		var r := Rect2(PAD - 6 + (i % 2) * (cw + 8), 204 + (i / 2) * (ch + 8), cw, ch)
+		var card := _glass(page, r, UiKit.BRASS if lvl > 0 else UiKit.CYAN)
+		_text(card, String(m["name"]).to_upper(), Vector2(14, 12), cw - 28, 14, UiKit.INK if lvl > 0 else UiKit.MUTED)
+		for k in levels.size():
+			var pip := ColorRect.new()
+			pip.color = UiKit.BRASS if k < lvl else Color(UiKit.BRASS, 0.18)
+			_put(card, pip, Vector2(14 + k * 18, 36), Vector2(14, 6))
+		var now := _text(card, (levels[lvl - 1]["text"] if lvl > 0 else m["text"]), Vector2(14, 48), cw - 28, 12,
+			UiKit.CYAN if lvl > 0 else UiKit.MUTED, false)
+		now.size.y = 34
+		var next := SaveData.module_next(id)
+		if next.is_empty():
+			_text(card, "COMPLETE", Vector2(0, ch - 46), cw, 13, UiKit.BRASS, true, HORIZONTAL_ALIGNMENT_CENTER)
+			continue
+		_text(card, "NEXT", Vector2(14, 88), 60, 10, Color(UiKit.GOLD, 0.8))
+		var nt := _text(card, next["text"], Vector2(14, 102), cw - 28, 13, UiKit.INK, false)
+		nt.size.y = 34
+		var mat: Dictionary = MetaCatalog.MATERIALS[next["material"]]
+		var enough_s: bool = SaveData.salvage >= int(next["salvage"])
+		var enough_m: bool = SaveData.material_count(next["material"]) >= int(next["count"])
+		_text(card, "%s" % _metres(next["salvage"]), Vector2(14, 140), 100, 13, UiKit.GOLD if enough_s else UiKit.CORAL)
+		var gem := HubWidgets.Gem.new()
+		gem.color = mat["color"]
+		_put(card, gem, Vector2(120, 140), Vector2(14, 18))
+		_text(card, "%d/%d" % [SaveData.material_count(next["material"]), next["count"]], Vector2(138, 140), 90, 13,
+			mat["color"] if enough_m else UiKit.CORAL)
+		var b := _button(card, "BUILD" if lvl == 0 else "UPGRADE", Rect2(14, ch - 44, cw - 28, 34), UiKit.BRASS, true, _on_build.bind(id), 13)
+		b.disabled = not SaveData.can_build(id)
+
+
+func _on_build(id: StringName) -> void:
+	if SaveData.build_module(id):
+		Sfx.play(&"victory")
+		_toast_text("%s BUILT" % String(MetaCatalog.module(id)["name"]).to_upper(), UiKit.BRASS)
 
 
 func _build_workshop(page: Control) -> void:
@@ -375,7 +556,7 @@ func _build_workshop(page: Control) -> void:
 		var x := PAD + i * uw
 		var dial := HubWidgets.Dial.new()
 		dial.level = lvl
-		dial.max_level = int(u["max"])
+		dial.max_level = SaveData.upgrade_max(u["id"])
 		dial._shown = lvl
 		_put(page, dial, Vector2(x + uw * 0.5 - 40, 654), Vector2(80, 80))
 		_text(page, String(u["name"]).to_upper(), Vector2(x, 736), uw, 12, UiKit.INK, true, HORIZONTAL_ALIGNMENT_CENTER)
@@ -383,7 +564,7 @@ func _build_workshop(page: Control) -> void:
 		var shown := per * lvl if u["stat"] == &"hull" else per * lvl * 100.0
 		_text(page, String(u["unit"]) % int(round(shown)), Vector2(x, 754), uw, 12, UiKit.MUTED, false, HORIZONTAL_ALIGNMENT_CENTER)
 		var r := Rect2(x + 8, 780, uw - 16, 34)
-		if lvl >= int(u["max"]):
+		if lvl >= SaveData.upgrade_max(u["id"]):
 			_text(page, "MAX", Vector2(x, 786), uw, 13, UiKit.CYAN, true, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			var cost := MetaCatalog.upgrade_cost(u["id"], lvl)
@@ -557,8 +738,8 @@ class _TabBarBg extends Control:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.008, 0.025, 0.05, 0.94))
 		draw_line(Vector2(0, 0), Vector2(size.x, 0), Color(UiKit.CYAN, 0.22), 2.0)
-		for i in range(1, 3):
-			var x := size.x * i / 3.0
+		for i in range(1, TABS.size()):
+			var x := size.x * i / TABS.size()
 			draw_line(Vector2(x, 18), Vector2(x, size.y - 18), Color(UiKit.CYAN, 0.08), 1.0)
 
 

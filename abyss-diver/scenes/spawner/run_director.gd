@@ -10,6 +10,9 @@ const LEVIATHAN := preload("res://scenes/bosses/leviathan.tscn")
 
 @export var run_length: float = 1200.0  ## seconds (20 minutes; the fast-forward button halves it)
 @export var max_depth_m: float = 500.0
+@export var start_depth_m: float = 0.0
+## The current dive's start, for HUD gauges (set from the trench at run start).
+static var active_start_m: float = 0.0
 @export var tick_interval: float = 0.25  ## how often depth is broadcast
 ## [seconds, hp multiplier] for each Shell Titan
 @export var titan_schedule: Array[Vector2] = [Vector2(300, 1.0), Vector2(600, 2.4), Vector2(900, 4.2)]
@@ -28,6 +31,8 @@ var _warned: Dictionary[int, bool] = {}
 var _leviathan_due := true
 var _bosses_alive: int = 0
 var _next_elite: float = -1.0
+var titan_hp_scale: float = 1.0
+var boss: Dictionary = {}  ## TrenchCatalog boss entry, hp already scaled
 
 
 func _ready() -> void:
@@ -40,7 +45,7 @@ func _ready() -> void:
 
 
 func get_depth_m() -> float:
-	return minf(elapsed / run_length, 1.0) * max_depth_m
+	return start_depth_m + minf(elapsed / run_length, 1.0) * (max_depth_m - start_depth_m)
 
 
 func _physics_process(delta: float) -> void:
@@ -71,7 +76,7 @@ func _schedule() -> void:
 			_next_titan += 1
 	if _leviathan_due and elapsed >= run_length - warning_lead and not _warned.has(-1):
 		_warned[-1] = true
-		EventBus.announce.emit("THE LEVIATHAN WAKES")
+		EventBus.announce.emit("%s WAKES" % String(boss.get("name", "The Leviathan")).to_upper())
 	if _leviathan_due and elapsed >= run_length:
 		_leviathan_due = false
 		_spawn_leviathan()
@@ -80,13 +85,22 @@ func _schedule() -> void:
 func _spawn_titan(hp_mult: float) -> void:
 	if spawner == null or not is_instance_valid(player):
 		return
-	spawner.spawn_enemy(TITAN, hp_mult, player.global_position + Vector2(randf_range(-120, 120), 560))
+	spawner.spawn_enemy(TITAN, hp_mult * titan_hp_scale, player.global_position + Vector2(randf_range(-120, 120), 560))
 
 
 func _spawn_leviathan() -> void:
 	if spawner == null or not is_instance_valid(player):
 		return
 	leviathan = LEVIATHAN.instantiate() as Leviathan
+	if not boss.is_empty():
+		leviathan.max_hp = boss["hp"]
+		leviathan.display_name = boss["name"]
+		leviathan.hide_tint = boss["hide"]
+		leviathan.belly_tint = boss["belly"]
+		leviathan.accent = boss["accent"]
+		leviathan.damage_mult = boss["dmg"]
+		leviathan.speed_mult = boss["speed"]
+		leviathan.cruise_speed *= float(boss["speed"])
 	leviathan.target = player
 	leviathan.position = player.global_position + Vector2(0, 720)
 	spawner.enemies_root.add_child(leviathan)

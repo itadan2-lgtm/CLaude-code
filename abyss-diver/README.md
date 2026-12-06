@@ -120,6 +120,49 @@ The hub has three tabs over one animated backdrop (`hub_backdrop.gd`). The hand-
 - **Save:** `user://save.json` with `{"schema": 1, "meta": {...}}`. Old `save.cfg` saves are imported automatically.
 - **Performance (headless worst case: about 170 enemies, three evolved weapons, about 200 pearls):** total CPU is about 1.4 ms per frame on a desktop core, down from 1.7 ms. Crowd separation now runs every other tick. GPU cost (additive glows, water shader) still needs measuring on a real Android device.
 
+## Build step 7: grafts, the chart, the station, pressure
+
+**Grafts** (`scenes/grafts/`) are the run mechanic that sets the game apart from other horde-survivors. Level-up cards still add stats. Grafts change what your hits, kills and wounds *do*.
+
+- Every 75 s (sooner in deeper trenches) an **elite** appears. Elites are bigger and tougher, and ringed with motes in their organ's colour; when one is off-screen, an arrow on the screen edge points to it.
+- Killing an elite drops its **organ**. Collecting it opens the graft panel, where you can graft the organ into a slot, deepen a graft you already have (tier I to III), replace a graft, or dissolve the organ to heal 30%.
+- There are five organs:
+
+  | Organ | Comes from | What it does |
+  | --- | --- | --- |
+  | Eel Nerve | eels | Hits can arc lightning to nearby creatures |
+  | Jelly Bell | jellies | Kills can leave stinging clouds |
+  | Mitosis Gland | splitters | Hits can burst into shards |
+  | Shell Plate | brutes | Being hit fires shell spikes; also adds HP |
+  | Angler Lure | lungers | Every few seconds a lure drags the crowd in, then bursts |
+
+- Five **hybrids** wake when two particular grafts are fitted together: Storm Bell (Eel Nerve + Jelly Bell), Live Wire (Eel Nerve + Mitosis Gland), Anchor (Angler Lure + Shell Plate), Siren (Jelly Bell + Angler Lure) and Shrapnel (Mitosis Gland + Shell Plate). The panel shows which hybrid a graft would wake, and which it would break.
+- You start with 2 slots. The Bio Lab adds a 3rd and a 4th.
+
+**The chart** (`resources/trench_catalog.gd`) has four trenches. Each is its own 20-minute dive through a different depth band, with its own creature mix, hazard, Leviathan, colours and material:
+
+| Trench | Depth | Hazard | Boss | Material |
+| --- | --- | --- | --- | --- |
+| The Shelf | 0 to 500 m | none | The Leviathan | Leviathan Scale |
+| Vent Fields | 500 to 1,500 m | Vents erupt under you, and burn creatures too | The Magma Leviathan | Vent Glass |
+| Wreck Graveyard | 1,500 to 4,000 m | Currents drag you and the crowd sideways | The Wreck Wyrm | Wreck Iron |
+| Hadal Trench | 4,000 to 11,000 m | A tiny lamp, and the dark keeps closing in | The Abyssal Leviathan | Hadal Pearl |
+
+Beating a trench's boss opens the next trench, as long as the Sub Pen can reach it. Pick a trench on the CHART tab; DESCEND on HOME dives there.
+
+**The station** (STATION tab) has six modules, built with Salvage plus materials. Each one appears on the rig on the home screen:
+
+- **Sub Pen** reaches the deeper trenches.
+- **Bio Lab** adds graft slots.
+- **Machine Shop** raises the upgrade cap from 5 to 10, 15, then 20.
+- **Sonar Mast** makes elites appear more often.
+- **Drone Bay** makes the salvage drone earn more.
+- **Lamp Beacon** gives you a bigger lamp.
+
+**Pressure** (also on the CHART tab) adds up to ten stacking modifiers to a trench you've cleared, from "+30% HP" through to "no revive". Each level pays 30% more Salvage, and pressure N opens once you've cleared that trench at N-1.
+
+The hub now has five tabs: HOME, CHART, STATION, GEAR (the old Workshop) and DAILY.
+
 ## Playing on iPhone (web build)
 
 `docs/abyss-diver/` holds a single-threaded WebGL2 build that runs in iOS Safari. It's served by GitHub Pages at

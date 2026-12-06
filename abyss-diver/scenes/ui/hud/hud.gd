@@ -190,6 +190,11 @@ func _on_time(seconds: float) -> void:
 	_time_label.text = "%02d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
+func _frac() -> float:
+	var start := RunDirector.active_start_m
+	return clampf((_depth - start) / maxf(_max_depth - start, 1.0), 0.0, 1.0)
+
+
 func _on_depth(depth_m: float, max_depth_m: float) -> void:
 	_depth = depth_m
 	_max_depth = max_depth_m
@@ -199,7 +204,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_xp_shown = move_toward(_xp_shown, _xp_ratio, delta * 2.5)
 	var bottom := size.y - GAUGE_BOTTOM_MARGIN
-	var marker_y := lerpf(GAUGE_TOP, bottom, _depth / _max_depth)
+	var marker_y := lerpf(GAUGE_TOP, bottom, _frac())
 	_depth_label.position = Vector2(size.x - 104, marker_y - 10)
 	_time_label.position.x = size.x * 0.5 - 60.0
 	_kills_label.position.x = size.x - 150.0
@@ -231,7 +236,7 @@ func _draw() -> void:
 	var x := size.x - 18.0
 	var bottom := size.y - GAUGE_BOTTOM_MARGIN
 	draw_line(Vector2(x, GAUGE_TOP), Vector2(x, bottom), DIM, 3.0)
-	var filled_y := lerpf(GAUGE_TOP, bottom, _depth / _max_depth)
+	var filled_y := lerpf(GAUGE_TOP, bottom, _frac())
 	draw_line(Vector2(x, GAUGE_TOP), Vector2(x, filled_y), CYAN, 3.0)
 	for i in 6:
 		var y := lerpf(GAUGE_TOP, bottom, i / 5.0)

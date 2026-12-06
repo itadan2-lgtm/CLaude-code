@@ -251,8 +251,92 @@ class TabIcon extends Control:
 			"workshop":
 				draw_line(c + Vector2(-9, 9), c + Vector2(5, -5), color, 3.5)
 				draw_arc(c + Vector2(7, -7), 6.0, PI * 0.1, PI * 1.6, 12, color, 3.0)
+			"chart":
+				draw_arc(c, 12.0, 0, TAU, 24, color, 2.0, true)
+				draw_arc(c, 6.0, 0, TAU, 16, Color(color, 0.6), 1.5, true)
+				draw_line(c, c + Vector2.from_angle(-0.7) * 12.0, color, 2.0)
+				draw_circle(c + Vector2(5, 5), 2.5, color)
+			"station":
+				draw_line(c + Vector2(-13, 8), c + Vector2(13, 8), color, 3.0)
+				draw_rect(Rect2(c + Vector2(-9, -2), Vector2(10, 10)), color)
+				draw_line(c + Vector2(7, 8), c + Vector2(7, -12), color, 2.0)
+				draw_line(c + Vector2(7, -12), c + Vector2(-6, -8), color, 2.0)
 			"daily":
 				draw_circle(c, 7.0, Color(color, 0.85))
 				for i in 8:
 					var d := Vector2.from_angle(TAU * i / 8.0)
 					draw_line(c + d * 10.0, c + d * 14.0, color, 2.0)
+
+
+## A small material gem (station costs, the materials row).
+class Gem extends Control:
+	var color := Color.WHITE
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.45
+		draw_circle(c, r * 1.6, Color(color, 0.12))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)]), color)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.6), c + Vector2(r * 0.3, 0), c + Vector2(0, r * 0.2), c + Vector2(-r * 0.3, 0)]), Color(1, 1, 1, 0.5))
+
+
+## The sonar chart: a seabed profile falling away to the right, one pin per trench.
+class ChartMap extends Control:
+	var pins: Array[Dictionary] = []  ## {pos, color, locked, selected, course, cleared}
+	var _t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(0.01, 0.05, 0.08, 0.85))
+		for x in range(0, int(size.x), 32):
+			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(CYAN, 0.05), 1.0)
+		for y in range(0, int(size.y), 32):
+			draw_line(Vector2(0, y), Vector2(size.x, y), Color(CYAN, 0.05), 1.0)
+		# sonar sweep from the station at top-left
+		var origin := Vector2(18, 14)
+		var a := fmod(_t * 0.6, 1.0) * PI * 0.5
+		draw_colored_polygon(PackedVector2Array([origin, origin + Vector2.from_angle(a - 0.12) * 900.0,
+			origin + Vector2.from_angle(a) * 900.0]), Color(CYAN, 0.05))
+		draw_circle(origin, 4.0, BRASS)
+		# seabed: a jagged profile through the pins, filled below
+		var pts := PackedVector2Array([Vector2(0, 24)])
+		for p in pins:
+			pts.append(p["pos"] + Vector2(-30, 14))
+			pts.append(p["pos"] + Vector2(28, 18))
+		pts.append(Vector2(size.x, size.y - 6))
+		var fill := pts.duplicate()
+		fill.append(Vector2(size.x, size.y))
+		fill.append(Vector2(0, size.y))
+		draw_colored_polygon(fill, Color(0.02, 0.09, 0.13, 0.9))
+		draw_polyline(pts, Color(CYAN, 0.55), 2.0)
+		# course line from the station down to the chosen pin
+		for p in pins:
+			if p["course"]:
+				var segs := 18
+				for i in segs:
+					if i % 2 == 0:
+						draw_line(origin.lerp(p["pos"], float(i) / segs), origin.lerp(p["pos"], float(i + 1) / segs), Color(GOLD, 0.6), 1.5)
+		for p in pins:
+			var c: Vector2 = p["pos"]
+			var col: Color = Color(0.4, 0.5, 0.6) if p["locked"] else p["color"]
+			if p["selected"]:
+				draw_circle(c, 22.0 + 3.0 * sin(_t * 4.0), Color(col, 0.15))
+				draw_arc(c, 18.0, 0, TAU, 32, col, 2.0)
+			draw_circle(c, 9.0, Color(0.01, 0.05, 0.08))
+			draw_circle(c, 6.0, Color(col, 0.35 if p["locked"] else 0.95))
+			if p["locked"]:
+				draw_rect(Rect2(c + Vector2(-4, -2), Vector2(8, 7)), Color(0.6, 0.7, 0.8))
+				draw_arc(c + Vector2(0, -3), 3.0, PI, TAU, 8, Color(0.6, 0.7, 0.8), 1.5)
+			if p["cleared"]:
+				draw_circle(c + Vector2(9, -9), 4.0, GOLD)
+			if p["course"]:
+				draw_line(c + Vector2(0, -10), c + Vector2(0, -30), GOLD, 2.0)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -30), c + Vector2(12, -26), c + Vector2(0, -22)]), GOLD)
