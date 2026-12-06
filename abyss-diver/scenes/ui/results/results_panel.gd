@@ -11,6 +11,7 @@ var _salvage: Label
 var _total: Label
 var _double: Button
 var _again: Button
+var _hub: Button
 var _summary: Dictionary = {}
 var _shown_salvage: float = 0.0
 var _target_salvage: int = 0
@@ -40,9 +41,16 @@ func _ready() -> void:
 	_double = UiKit.button("%s DOUBLE SALVAGE" % UiKit.AD_MARK, UiKit.BRASS)
 	_double.pressed.connect(_on_double)
 	col.add_child(_double)
-	_again = UiKit.button("DIVE AGAIN", UiKit.CYAN, true)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", 14)
+	col.add_child(row)
+	_hub = UiKit.button("HUB", UiKit.MUTED, false, 150.0)
+	_hub.pressed.connect(_on_hub)
+	row.add_child(_hub)
+	_again = UiKit.button("DIVE AGAIN", UiKit.CYAN, true, 236.0)
 	_again.pressed.connect(_on_again)
-	col.add_child(_again)
+	row.add_child(_again)
 	EventBus.run_ended.connect(_show)
 
 
@@ -61,10 +69,15 @@ func _show(summary: Dictionary) -> void:
 		titans, "titan" if titans == 1 else "titans"]
 	if summary.get("record", false):
 		_stats.text += "\nNEW DEPTH RECORD"
+	if summary.get("first_dive", false):
+		_stats.text += "\nfirst dive today: +50% Salvage"
 	_shown_salvage = 0.0
 	_target_salvage = summary["salvage"]
 	_double.disabled = not Monetization.can_show(&"double_salvage")
 	_double.text = "%s DOUBLE SALVAGE" % UiKit.AD_MARK
+	var energy := SaveData.get_energy()
+	_again.disabled = energy <= 0
+	_again.text = "DIVE  -1 ENERGY" if energy > 0 else "NO ENERGY"
 	visible = true
 	UiKit.pop_in(_double, 0.5)
 	UiKit.pop_in(_again, 0.6)
@@ -87,5 +100,12 @@ func _on_double() -> void:
 
 
 func _on_again() -> void:
+	if not SaveData.spend_energy():
+		return
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _on_hub() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/hub/hub.tscn")

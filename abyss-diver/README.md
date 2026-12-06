@@ -88,3 +88,19 @@ A banner warns 8 s before each boss, and a boss bar shows under the HUD.
 - **Results:** shows the near-miss headline (distance to the Leviathan, its remaining HP, or how close you came to your depth record), your stats and the **Salvage** count-up. **Double Salvage** is an ad, and **Dive again** restarts.
 
 Rewarded ads go through `Monetization.show_rewarded(placement)`, which uses a mock provider for now. Ads only appear on paused screens, the player starts every one, and each placement has a cap per run (revive 1, reroll 2, claim-all 1, double salvage 1). `SaveData` keeps Salvage, your best depth and Leviathan kills in `user://save.cfg`.
+
+## Build step 5: the hub (meta progression and daily systems)
+
+The game now opens on the **hub** (`scenes/hub/hub.tscn`). Everything it sells is listed in `resources/meta_catalog.gd`, and all its state lives in `SaveData`.
+
+- **Salvage** is earned at the end of every dive. Your first dive each day pays +50%, and an ad can double the total on the results screen.
+- **Upgrades:** Hull, Damage, Speed and Magnet, 5 levels each, applied at the start of every dive.
+- **Gear:** one weapon-mod slot (Barbed Tips, Overclock Coil, Wide Bore) and one suit slot (Kelp Weave, Fin Suit, Lantern Suit). Buy an item once; tap it to equip or unequip.
+- **Divers:** the Brass Diver starts with the Harpoon. **Lumen** (1500 Salvage) glows teal and starts with Sonar Ping.
+- **Daily rewards:**
+  - A 7-day streak that pays 50 → 400. A freeze covers a missed day, and a full week earns one back.
+  - The Salvage Drone (AFK chest) fills for up to 12 h. An ad doubles it, twice a day.
+  - A free daily chest.
+- **Energy:** 5 max, each dive costs 1, and you get 1 back every 30 min. An ad gives +2, twice a day.
+
+`SaveData.debug_time_offset` shifts the clock, so tests can skip days.

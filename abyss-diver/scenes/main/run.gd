@@ -100,7 +100,7 @@ func _end_run(victory: bool) -> void:
 	EventBus.run_ended.emit(_summary(victory))
 
 
-## {victory, time, depth, kills, level, titans, near_miss, salvage, record}
+## {victory, time, depth, kills, level, titans, near_miss, salvage, record, first_dive}
 func _summary(victory: bool) -> Dictionary:
 	var depth := _director.get_depth_m()
 	var max_depth := _director.max_depth_m
@@ -118,12 +118,15 @@ func _summary(victory: bool) -> Dictionary:
 	else:
 		near = "The Leviathan waits %d m below." % ceili(max_depth - depth)
 	var salvage := int(depth * 0.6 + _kills * 0.08 + _levels.level * 3 + _titans * 30 + (250 if victory else 0))
+	var first_dive := SaveData.take_first_dive_bonus()
+	if first_dive:
+		salvage = int(salvage * 1.5)
 	var record := SaveData.record_dive(depth, victory)
 	SaveData.add_salvage(salvage)
 	return {
 		"victory": victory, "time": _director.elapsed, "depth": depth, "kills": _kills,
 		"level": _levels.level, "titans": _titans, "near_miss": near, "salvage": salvage,
-		"record": record,
+		"record": record, "first_dive": first_dive,
 	}
 
 

@@ -49,6 +49,7 @@ static func button(text: String, color: Color, filled := false, width := 360.0) 
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(width, 64)
+	b.clip_text = true
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override(&"font", TITLE_FONT)

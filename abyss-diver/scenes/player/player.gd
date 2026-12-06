@@ -14,6 +14,8 @@ signal stats_changed()
 @export var pickup_radius: float = 56.0
 @export var light_radius: float = 300.0  ## px lit around the diver at the surface
 @export var starting_weapons: Array[PackedScene] = []
+## Read SaveData's loadout (hub upgrades, gear, chosen diver). Off in test arenas.
+@export var use_meta_loadout := true
 
 ## Upgrade bonuses, all starting at 0. Read through the helpers below.
 var stats: Dictionary[StringName, float] = {
@@ -46,12 +48,21 @@ var _swim_phase: float = 0.0
 
 
 func _ready() -> void:
+	if use_meta_loadout:
+		_apply_loadout(SaveData.loadout())
 	hp = get_max_hp()
 	_apply_stats()
 	$PickupRadius.area_entered.connect(_on_pickup_entered)
 	_apply_stats.call_deferred()  # re-announce HP once the HUD has connected
 	for scene in starting_weapons:
 		add_weapon(scene.instantiate() as WeaponBase)
+
+
+func _apply_loadout(lo: Dictionary) -> void:
+	starting_weapons = [load(lo["weapon"]) as PackedScene]
+	_body.self_modulate = lo["tint"]
+	for stat in lo["stats"]:
+		stats[stat] = stats.get(stat, 0.0) + float(lo["stats"][stat])
 
 
 ## Analog move vector, length 0..1. Connect a joystick's direction_changed here.

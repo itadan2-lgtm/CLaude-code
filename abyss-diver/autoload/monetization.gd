@@ -17,6 +17,8 @@ func reset_run() -> void:
 
 
 func uses_left(placement: StringName) -> int:
+	if SaveData.DAILY_AD_CAPS.has(placement):
+		return SaveData.daily_ads_left(placement)  # hub placements are capped per day
 	return int(CAPS.get(placement, 0)) - _used.get(placement, 0)
 
 
@@ -29,7 +31,10 @@ func show_rewarded(placement: StringName) -> bool:
 	if not can_show(placement):
 		return false
 	_showing = true
-	_used[placement] = _used.get(placement, 0) + 1
+	if SaveData.DAILY_AD_CAPS.has(placement):
+		SaveData.note_daily_ad(placement)
+	else:
+		_used[placement] = _used.get(placement, 0) + 1
 	var rewarded := await _play_mock(placement)
 	_showing = false
 	return rewarded
