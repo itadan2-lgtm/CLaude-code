@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/enemy_data.gd" id="1_ed"]
+[ext_resource type="Texture2D" path="res://assets/sprites/brute.png" id="2_tx"]
+
+[resource]
+script = ExtResource("1_ed")
+id = &"shell_titan"
+display_name = "Shell Titan"
+max_hp = 700.0
+move_speed = 48.0
+contact_damage = 20.0
+xp = 40
+radius = 34.0
+knockback_resist = 1.0
+behavior = 4
+is_boss = true
+slam_range = 170.0
+slam_radius = 130.0
+slam_damage = 26.0
+slam_tell = 1.0
+slam_interval = 3.0
+texture = ExtResource("2_tx")
+hframes = 1
+anim_fps = 4.0
+sprite_scale = 4.0
+glow_color = Color(1, 0.55, 0.35, 0.45)
+glow_size = 170.0
+death_color = Color(1, 0.7, 0.4, 1)

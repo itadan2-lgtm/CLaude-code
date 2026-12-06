@@ -1,6 +1,7 @@
 # res://scenes/main/level_system.gd
-# XP, levels and the upgrade draft. Game rules only: it pauses the tree and announces
-# offers on the EventBus; the LevelUpPanel decides how they look.
+# XP, levels and the upgrade draft, plus the boss-chest draft. Game rules only: it pauses
+# the tree and announces offers on the EventBus; the panels decide how they look.
+# One draft at a time: level-ups and chests wait their turn.
 class_name LevelSystem
 extends Node
 
@@ -17,6 +18,8 @@ const RARITIES: Array[Dictionary] = [
 var level: int = 1
 var xp: int = 0
 var _pending_levels: int = 0
+var _pending_chests: int = 0
+var _chest_open := false
 var _offering := false
 var _taken: Dictionary[StringName, int] = {}  # upgrade id -> times picked
 var _current_offers: Array[Dictionary] = []
@@ -26,6 +29,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	EventBus.xp_collected.connect(_on_xp)
 	EventBus.upgrade_chosen.connect(_on_upgrade_chosen)
+	EventBus.chest_collected.connect(_on_chest_collected)
+	EventBus.chest_claimed.connect(_on_chest_claimed)
+	EventBus.reroll_requested.connect(_on_reroll)
 	# The starting weapon counts as level 1 of its card.
 	for u in upgrades:
 		if u.kind == UpgradeData.Kind.WEAPON and player.get_weapon(u.id):
@@ -46,11 +52,17 @@ func _on_xp(amount: int) -> void:
 		_pending_levels += 1
 		EventBus.player_leveled_up.emit(level)
 	EventBus.xp_changed.emit(xp, xp_needed(), level)
-	if _pending_levels > 0 and not _offering:
+	if _pending_levels > 0 and not _busy():
 		_offer.call_deferred()
 
 
+func _busy() -> bool:
+	return _offering or _chest_open
+
+
 func _offer() -> void:
+	if _busy():
+		return
 	var offers := _build_offers()
 	if offers.is_empty():
 		_pending_levels = 0  # everything maxed: nothing to draft
@@ -117,8 +129,54 @@ func _on_upgrade_chosen(upgrade_id: StringName) -> void:
 	_offering = false
 	_pending_levels -= 1
 	get_tree().paused = false
-	if _pending_levels > 0:
+	_next_draft()
+
+
+func _next_draft() -> void:
+	if _pending_chests > 0:
+		_open_chest.call_deferred()
+	elif _pending_levels > 0:
 		_offer.call_deferred()
+
+
+func _on_reroll() -> void:
+	if not _offering:
+		return
+	_current_offers = _build_offers()
+	EventBus.level_up_offered.emit(_current_offers)
+
+
+func _on_chest_collected() -> void:
+	_pending_chests += 1
+	if not _busy():
+		_open_chest.call_deferred()
+
+
+func _open_chest() -> void:
+	if _busy() or _pending_chests <= 0:
+		return
+	var offers := _build_offers()
+	_pending_chests -= 1
+	if offers.is_empty():
+		player.heal(player.get_max_hp())  # nothing left to draft: a full heal instead
+		return
+	_chest_open = true
+	_current_offers = offers
+	get_tree().paused = true
+	EventBus.chest_offered.emit(offers)
+
+
+func _on_chest_claimed(ids: Array[StringName]) -> void:
+	if not _chest_open:
+		return
+	for o in _current_offers:
+		if o["id"] in ids:
+			var u := _find(o["id"])
+			if u:
+				_apply(u, float(o["mult"]))
+	_chest_open = false
+	get_tree().paused = false
+	_next_draft()
 
 
 func _apply(u: UpgradeData, mult: float) -> void:

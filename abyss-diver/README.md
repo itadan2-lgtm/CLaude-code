@@ -73,3 +73,18 @@ A dive lasts **20 minutes** of game time and reaches 500 m at 20:00. Tap the but
 top right (`> 1×` / `>> 2×`) to play at double speed and finish the dive in 10 real minutes.
 `GameSpeed` (autoload) owns `Engine.time_scale`. Effects like hit-stop must call
 `GameSpeed.set_effect_scale()` and must not write the time scale directly.
+
+## Build step 4: bosses and the end of a dive
+
+| Time | Depth | Event |
+|------|-------|-------|
+| 5:00 / 10:00 / 15:00 | 125 / 250 / 375 m | **Shell Titan** (mini-boss, HP ×1 / ×2.4 / ×4.2). It plants itself, rings the floor in coral, then slams. It drops a **boss chest**. |
+| 20:00 | 500 m | **The Leviathan** surfaces and most of the crowd scatters. It cycles three patterns: **Spiral** (orb rings), **Charge** (coral lane, then a dash) and **Erupt** (bursting circles under you). Below 50% HP every pattern gets faster and denser. |
+
+A banner warns 8 s before each boss, and a boss bar shows under the HUD.
+
+- **Boss chest:** three reels spin and stop on three upgrades. You keep the centre prize for free, or watch an ad to *claim all 3*.
+- **Death:** a revive offer appears once per dive. Reviving restores full hull, gives 2 s of shield and fires a clear pulse. Otherwise you go to the **results**.
+- **Results:** shows the near-miss headline (distance to the Leviathan, its remaining HP, or how close you came to your depth record), your stats and the **Salvage** count-up. **Double Salvage** is an ad, and **Dive again** restarts.
+
+Rewarded ads go through `Monetization.show_rewarded(placement)`, which uses a mock provider for now. Ads only appear on paused screens, the player starts every one, and each placement has a cap per run (revive 1, reroll 2, claim-all 1, double salvage 1). `SaveData` keeps Salvage, your best depth and Leviathan kills in `user://save.cfg`.

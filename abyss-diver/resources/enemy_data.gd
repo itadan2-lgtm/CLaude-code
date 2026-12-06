@@ -2,7 +2,7 @@
 class_name EnemyData
 extends Resource
 
-enum Behavior { CHASE, SPITTER, LUNGER, SPLITTER }
+enum Behavior { CHASE, SPITTER, LUNGER, SPLITTER, BOSS_SLAM }
 
 @export var id: StringName
 @export var display_name: String
@@ -31,6 +31,14 @@ enum Behavior { CHASE, SPITTER, LUNGER, SPLITTER }
 @export_group("Splitter")
 @export var split_into: EnemyData
 @export var split_count: int = 2
+
+@export_group("Boss")
+@export var is_boss := false  ## shows the boss bar, drops a chest, never recycled
+@export var slam_range: float = 150.0  ## starts a slam when the diver is this close
+@export var slam_radius: float = 120.0
+@export var slam_damage: float = 26.0
+@export var slam_tell: float = 1.0
+@export var slam_interval: float = 3.2
 
 @export_group("Look")
 @export var texture: Texture2D

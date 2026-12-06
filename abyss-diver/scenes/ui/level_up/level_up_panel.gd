@@ -16,6 +16,7 @@ const TEXT_MUTED := Color("A9C0CC")
 var _cards: VBoxContainer
 var _level_label: Label
 var _locked_until: int = 0
+var _reroll: Button
 
 
 func _ready() -> void:
@@ -44,6 +45,9 @@ func _ready() -> void:
 	_cards = VBoxContainer.new()
 	_cards.add_theme_constant_override(&"separation", 18)
 	center.add_child(_cards)
+	_reroll = UiKit.button("", UiKit.BRASS, false, 280.0)
+	_reroll.pressed.connect(_on_reroll)
+	column.add_child(_reroll)
 	EventBus.level_up_offered.connect(_show_offers)
 	EventBus.player_leveled_up.connect(func(level: int) -> void: _level_label.text = "LEVEL %d" % level)
 
@@ -73,7 +77,21 @@ func _show_offers(offers: Array[Dictionary]) -> void:
 		tw.tween_property(card, ^"scale", Vector2.ONE, 0.28).set_delay(0.07 * i) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_locked_until = Time.get_ticks_msec() + int(INPUT_LOCK * 1000.0)
+	var left := Monetization.uses_left(&"reroll")
+	_reroll.visible = left > 0
+	_reroll.disabled = false
+	_reroll.text = "%s REROLL  (%d)" % [UiKit.AD_MARK, left]
 	visible = true
+
+
+func _on_reroll() -> void:
+	if Time.get_ticks_msec() < _locked_until or _reroll.disabled:
+		return
+	_reroll.disabled = true
+	if await Monetization.show_rewarded(&"reroll"):
+		EventBus.reroll_requested.emit()
+	else:
+		_reroll.disabled = false
 
 
 func _make_card(offer: Dictionary) -> Button:

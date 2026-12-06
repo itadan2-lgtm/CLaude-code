@@ -1,7 +1,8 @@
 # res://scenes/enemies/enemy_base.gd
 # One pooled scene for every regular enemy; EnemyData decides how it looks and moves.
 # Behaviours: CHASE (swarm), SPITTER (keeps range, fires orbs), LUNGER (tell, then dash),
-# SPLITTER (chases, splits on death). The spawner writes `separation` every physics tick.
+# SPLITTER (chases, splits on death), BOSS_SLAM (mini-boss: plants itself, rings the
+# ground in coral, then slams). The spawner writes `separation` every physics tick.
 class_name EnemyBase
 extends Area2D
 
@@ -28,6 +29,8 @@ var _strafe_sign: float = 1.0
 var _lunge := Lunge.APPROACH
 var _lunge_left: float = 0.0
 var _dash_dir := Vector2.ZERO
+var _slam_left: float = 0.0
+var _slamming: float = 0.0  ## > 0 while rooted for a slam
 
 @onready var _body: Sprite2D = $Body
 @onready var _glow: Sprite2D = $Glow
@@ -50,6 +53,8 @@ func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
 	_strafe_sign = 1.0 if randf() < 0.5 else -1.0
 	_lunge = Lunge.APPROACH
 	_tell.visible = false
+	_slam_left = enemy.slam_interval * 0.6
+	_slamming = 0.0
 	_shape.radius = enemy.radius
 	_body.texture = enemy.texture
 	_body.hframes = enemy.hframes
@@ -59,6 +64,9 @@ func setup(enemy: EnemyData, hp_mult: float, target: Node2D) -> void:
 	_glow.modulate = enemy.glow_color
 	_glow.scale = Vector2.ONE * (enemy.glow_size / float(_glow.texture.get_width()))
 	_alive = true
+	if enemy.is_boss:
+		EventBus.boss_spawned.emit(self, enemy.display_name)
+		EventBus.boss_health_changed.emit(hp, get_max_hp())
 
 
 func _on_acquired() -> void:
@@ -69,6 +77,18 @@ func _on_acquired() -> void:
 
 func is_alive() -> bool:
 	return _alive
+
+
+func get_hit_radius() -> float:
+	return data.radius
+
+
+func get_max_hp() -> float:
+	return data.max_hp * _hp_mult
+
+
+func is_boss() -> bool:
+	return data != null and data.is_boss
 
 
 func _physics_process(delta: float) -> void:
@@ -82,6 +102,8 @@ func _physics_process(delta: float) -> void:
 			move = _spitter(delta, to_target, dir)
 		EnemyData.Behavior.LUNGER:
 			move = _lunger(delta, to_target, dir)
+		EnemyData.Behavior.BOSS_SLAM:
+			move = _boss_slam(delta, to_target, dir)
 	position += (move + separation + _knockback) * delta
 	_knockback = _knockback.move_toward(Vector2.ZERO, 900.0 * delta)
 	_animate(delta, dir)
@@ -151,6 +173,34 @@ func _lunger(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
 	return Vector2.ZERO
 
 
+func _boss_slam(delta: float, to_target: Vector2, dir: Vector2) -> Vector2:
+	if _slamming > 0.0:
+		_slamming -= delta
+		var k := 1.0 - _slamming / data.slam_tell
+		_body.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 3.0 * k
+		_glow.modulate = data.glow_color.lerp(Color(data.tell_color, 0.8), k)
+		return Vector2.ZERO
+	_body.position = Vector2.ZERO
+	_slam_left -= delta
+	if _slam_left <= 0.0 and to_target.length() < data.slam_range:
+		_slam_left = data.slam_interval
+		_slamming = data.slam_tell
+		var fx := get_tree().get_first_node_in_group(&"fx_root")
+		if fx:
+			var ring := WarningCircle.spawn(fx, global_position, data.slam_radius, data.slam_damage, data.slam_tell)
+			ring.on_burst = _on_slam
+		return Vector2.ZERO
+	return dir * data.move_speed
+
+
+func _on_slam() -> void:
+	_glow.modulate = data.glow_color
+	_body.scale = Vector2(data.sprite_scale * 1.3, data.sprite_scale * 0.75)
+	var cam := get_viewport().get_camera_2d()
+	if cam and cam.has_method(&"shake"):
+		cam.call(&"shake", 10.0, 0.3)
+
+
 func _animate(delta: float, dir: Vector2) -> void:
 	_anim_time += delta
 	if data.hframes > 1:
@@ -163,7 +213,7 @@ func _animate(delta: float, dir: Vector2) -> void:
 		_body.scale = Vector2(data.sprite_scale * (1.0 + s), data.sprite_scale * (1.0 - s))
 	else:
 		_body.scale = _body.scale.move_toward(Vector2.ONE * data.sprite_scale, delta * 4.0)
-	if _lunge != Lunge.TELL:
+	if _lunge != Lunge.TELL and _slamming <= 0.0:
 		_glow.modulate.a = data.glow_color.a * (0.8 + 0.2 * sin(_anim_time * 3.0))
 
 
@@ -178,6 +228,8 @@ func take_damage(amount: float, hit_direction: Vector2 = Vector2.ZERO, knock: fl
 	hp -= amount
 	_knockback += hit_direction * knock * (1.0 - data.knockback_resist)
 	_flash()
+	if data.is_boss:
+		EventBus.boss_health_changed.emit(maxf(hp, 0.0), get_max_hp())
 	if hp <= 0.0:
 		_die()
 
@@ -192,6 +244,17 @@ func _die() -> void:
 	if data.behavior == EnemyData.Behavior.SPLITTER and data.split_into:
 		_split.call_deferred(global_position)
 	EventBus.enemy_killed.emit(data.id, global_position, data.xp)
+	if data.is_boss:
+		EventBus.boss_defeated.emit(data.id, global_position, false)
+	PoolManager.release(self)
+
+
+## Leave quietly: no burst, no pearl, no kill credit.
+func dissolve() -> void:
+	if not _alive:
+		return
+	_alive = false
+	_tell.visible = false
 	PoolManager.release(self)
 
 

@@ -16,12 +16,12 @@ func fire(from: Vector2, direction: Vector2, length: float, beam_width: float, d
 	points = PackedVector2Array([Vector2.ZERO, direction * length])
 	var end := from + direction * length
 	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var e := node as EnemyBase
-		if e == null or not e.is_alive():
+		var e := node as Node2D
+		if e == null or not e.has_method(&"get_hit_radius") or not e.call(&"is_alive"):
 			continue
 		var p := Geometry2D.get_closest_point_to_segment(e.global_position, from, end)
-		if p.distance_to(e.global_position) < beam_width * 0.5 + e.data.radius:
-			e.take_damage(damage, direction, 320.0)
+		if p.distance_to(e.global_position) < beam_width * 0.5 + float(e.call(&"get_hit_radius")):
+			e.call(&"take_damage", damage, direction, 320.0)
 
 
 func _process(delta: float) -> void:

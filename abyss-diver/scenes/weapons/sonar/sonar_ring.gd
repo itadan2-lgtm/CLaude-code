@@ -23,13 +23,13 @@ func _physics_process(delta: float) -> void:
 	_radius += speed * delta
 	var center := global_position
 	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var e := node as EnemyBase
-		if e == null or not e.is_alive() or _hit.has(e.get_instance_id()):
+		var e := node as Node2D
+		if e == null or not e.has_method(&"get_hit_radius") or not e.call(&"is_alive") or _hit.has(e.get_instance_id()):
 			continue
 		var d := center.distance_to(e.global_position)
-		if d >= prev - e.data.radius and d <= _radius + e.data.radius:
+		if d >= prev - float(e.call(&"get_hit_radius")) and d <= _radius + float(e.call(&"get_hit_radius")):
 			_hit[e.get_instance_id()] = true
-			e.take_damage(damage, center.direction_to(e.global_position), knock)
+			e.call(&"take_damage", damage, center.direction_to(e.global_position), knock)
 	queue_redraw()
 	if _radius >= max_radius:
 		queue_free()

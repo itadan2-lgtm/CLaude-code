@@ -28,19 +28,19 @@ func _physics_process(delta: float) -> void:
 	var blades := _blade_positions(radius)
 	var hit_r := blade_radius * get_area_mult()
 	for node in get_tree().get_nodes_in_group(&"enemies"):
-		var e := node as EnemyBase
-		if e == null or not e.is_alive():
+		var e := node as Node2D
+		if e == null or not e.has_method(&"get_hit_radius") or not e.call(&"is_alive"):
 			continue
 		var local := e.global_position - global_position
 		if vortex and local.length() < radius * 1.5:
-			e.push((-local.normalized() + local.orthogonal().normalized() * 0.5) * pull_strength * delta * 6.0)
+			e.call(&"push", (-local.normalized() + local.orthogonal().normalized() * 0.5) * pull_strength * delta * 6.0)
 		var id := e.get_instance_id()
 		if _next_hit.get(id, 0.0) > _clock:
 			continue
 		for b in blades:
-			if b.distance_to(local) < hit_r + e.data.radius:
+			if b.distance_to(local) < hit_r + float(e.call(&"get_hit_radius")):
 				_next_hit[id] = _clock + get_cooldown()
-				e.take_damage(get_damage(), local.normalized(), 140.0)
+				e.call(&"take_damage", get_damage(), local.normalized(), 140.0)
 				break
 	if Engine.get_physics_frames() % 120 == 0:
 		_prune()

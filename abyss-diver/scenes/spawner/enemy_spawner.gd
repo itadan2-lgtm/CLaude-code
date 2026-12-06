@@ -16,6 +16,8 @@ const CELL := 32.0
 @export var separation_strength: float = 70.0
 
 var _spawn_left: float = 0.5
+## 0..1 multiplier on max_alive. The director lowers it while a boss is out.
+var crowd_scale: float = 1.0
 
 
 func _ready() -> void:
@@ -33,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	if _spawn_left > 0.0 or step == null:
 		return
 	_spawn_left = step.spawn_interval
-	var room := step.max_alive - active.size()
+	var room := int(step.max_alive * crowd_scale) - active.size()
 	for i in mini(step.batch_size, room):
 		_spawn(step)
 
@@ -48,9 +50,25 @@ func _active_enemies() -> Array[EnemyBase]:
 
 
 func _spawn(step: WaveStep) -> void:
+	spawn_enemy(step.pick_enemy(), step.hp_mult)
+
+
+func spawn_enemy(enemy: EnemyData, hp_mult: float, at: Variant = null) -> EnemyBase:
 	var e := PoolManager.acquire(enemy_scene, enemies_root) as EnemyBase
-	e.global_position = _spawn_point()
-	e.setup(step.pick_enemy(), step.hp_mult, target)
+	e.global_position = _spawn_point() if at == null else at
+	e.setup(enemy, hp_mult, target)
+	return e
+
+
+## The Leviathan's arrival scatters the crowd: keep the `keep` nearest regulars,
+## the rest dissolve into the dark (no pearls). Bosses are untouched.
+func thin_out(keep: int) -> void:
+	var regulars := _active_enemies().filter(func(e: EnemyBase) -> bool: return not e.is_boss())
+	regulars.sort_custom(func(a: EnemyBase, b: EnemyBase) -> bool:
+		return a.global_position.distance_squared_to(target.global_position) \
+			< b.global_position.distance_squared_to(target.global_position))
+	for i in range(keep, regulars.size()):
+		(regulars[i] as EnemyBase).dissolve()
 
 
 func _spawn_point() -> Vector2:
@@ -69,6 +87,8 @@ func _recycle_far(active: Array[EnemyBase]) -> void:
 	# Enemies left far behind reappear ahead instead of being lost.
 	var limit := get_viewport().get_visible_rect().size.length() * 1.1
 	for e in active:
+		if e.is_boss():
+			continue
 		var offset := e.global_position - target.global_position
 		if offset.length() > limit:
 			e.global_position = target.global_position - offset.normalized() * limit * 0.55

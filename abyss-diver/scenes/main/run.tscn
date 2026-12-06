@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://scenes/main/run.gd" id="1_run"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_pl"]
@@ -16,6 +16,9 @@
 [ext_resource type="Script" path="res://scenes/ui/hud/hud.gd" id="24_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/joystick/virtual_joystick.tscn" id="25_js"]
 [ext_resource type="Script" path="res://scenes/ui/level_up/level_up_panel.gd" id="26_lu"]
+[ext_resource type="Script" path="res://scenes/ui/chest/chest_panel.gd" id="27_cp"]
+[ext_resource type="Script" path="res://scenes/ui/results/revive_panel.gd" id="28_rv"]
+[ext_resource type="Script" path="res://scenes/ui/results/results_panel.gd" id="29_rs"]
 [ext_resource type="Resource" path="res://data/upgrades/harpoon.tres" id="u10"]
 [ext_resource type="Resource" path="res://data/upgrades/ballast_core.tres" id="u11"]
 [ext_resource type="Resource" path="res://data/upgrades/pressure_valve.tres" id="u12"]
@@ -82,8 +85,10 @@ z_index = 5
 
 [node name="Player" parent="World" instance=ExtResource("2_pl")]
 
-[node name="RunDirector" type="Node" parent="."]
+[node name="RunDirector" type="Node" parent="." node_paths=PackedStringArray("spawner", "player")]
 script = ExtResource("6_rd")
+spawner = NodePath("../EnemySpawner")
+player = NodePath("../World/Player")
 
 [node name="EnemySpawner" type="Node" parent="." node_paths=PackedStringArray("director", "enemies_root", "target")]
 script = ExtResource("7_es")
@@ -135,3 +140,24 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("26_lu")
+
+[node name="ChestPanel" type="Control" parent="UIManager"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("27_cp")
+
+[node name="RevivePanel" type="Control" parent="UIManager"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("28_rv")
+
+[node name="ResultsPanel" type="Control" parent="UIManager"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("29_rs")

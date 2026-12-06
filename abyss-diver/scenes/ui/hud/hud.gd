@@ -26,6 +26,11 @@ var _kills_label: Label
 var _depth_label: Label
 var _debug_label: Label
 var _ff_button: Button
+var _boss_name: Label
+var _boss_ratio: float = 0.0
+var _boss_shown: float = 0.0
+var _boss_visible := false
+var _banner: Label
 
 
 func _ready() -> void:
@@ -39,6 +44,17 @@ func _ready() -> void:
 	EventBus.enemy_killed.connect(func(_i: StringName, _a: Vector2, _x: int) -> void:
 		_kills += 1
 		_kills_label.text = "%d" % _kills)
+	EventBus.boss_spawned.connect(func(_b: Node2D, boss_name: String) -> void:
+		_boss_name.text = boss_name.to_upper()
+		_boss_visible = true
+		_boss_name.visible = true
+		_boss_shown = 0.0)
+	EventBus.boss_health_changed.connect(func(hp: float, max_hp: float) -> void:
+		_boss_ratio = hp / maxf(max_hp, 1.0))
+	EventBus.boss_defeated.connect(func(_id: StringName, _at: Vector2, _f: bool) -> void:
+		_boss_visible = false
+		_boss_name.visible = false)
+	EventBus.announce.connect(_announce)
 
 
 func _build() -> void:
@@ -65,6 +81,24 @@ func _build() -> void:
 	_build_fast_forward()
 	_debug_label = _label(Vector2(12, 52), 13, Color(0.7, 0.8, 0.9, 0.8))
 	_debug_label.visible = show_debug
+	_boss_name = _label(Vector2(0, 104), 16, Color("FF8A94"))
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.visible = false
+	_banner = _label(Vector2(0, 300), 26, Color("FF8A94"))
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_constant_override(&"outline_size", 10)
+	_banner.add_theme_color_override(&"font_outline_color", Color(0.3, 0.0, 0.05, 0.8))
+	_banner.modulate.a = 0.0
+
+
+func _announce(text: String) -> void:
+	_banner.text = text
+	var tw := _banner.create_tween()
+	tw.tween_property(_banner, ^"modulate:a", 1.0, 0.4)
+	for i in 3:
+		tw.tween_property(_banner, ^"modulate:a", 0.55, 0.35)
+		tw.tween_property(_banner, ^"modulate:a", 1.0, 0.35)
+	tw.tween_property(_banner, ^"modulate:a", 0.0, 0.8)
 
 
 func _set_show_debug(v: bool) -> void:
@@ -160,6 +194,9 @@ func _process(delta: float) -> void:
 	_time_label.position.x = size.x * 0.5 - 60.0
 	_kills_label.position.x = size.x - 150.0
 	_ff_button.position = Vector2(size.x - 132.0, 52.0)
+	_boss_name.size.x = size.x
+	_banner.size.x = size.x
+	_boss_shown = move_toward(_boss_shown, _boss_ratio, delta * 1.5)
 	_depth_label.text = "%d m" % int(_depth)
 	queue_redraw()
 
@@ -169,6 +206,12 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, 8), Color(0.02, 0.06, 0.1, 0.9))
 	draw_rect(Rect2(0, 0, size.x * _xp_shown, 8), CYAN)
 	draw_rect(Rect2(0, 8, size.x * _xp_shown, 2), Color(0.45, 0.95, 1.0, 0.35))
+	# Boss bar, under the boss's name
+	if _boss_visible:
+		var bar := Rect2(60, 128, size.x - 180, 12)
+		draw_rect(bar.grow(2), Color(0.1, 0.0, 0.02, 0.85))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _boss_shown, bar.size.y)), Color("FF4D5A"))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _boss_ratio, 3)), Color(1, 0.8, 0.8, 0.6))
 	# Kill counter diamond, left of the number
 	var k := Vector2(size.x - 154.0 + 90.0 - _kills_label.get_minimum_size().x - 12.0, 31.0)
 	draw_polyline(PackedVector2Array([k + Vector2(-7, 0), k + Vector2(0, -7), k + Vector2(7, 0), k + Vector2(0, 7), k + Vector2(-7, 0)]), Color("E58CFF"), 2.0)
