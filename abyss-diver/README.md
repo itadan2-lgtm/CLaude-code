@@ -93,6 +93,13 @@ Rewarded ads go through `Monetization.show_rewarded(placement)`, which uses a mo
 
 The game now opens on the **hub** (`scenes/hub/hub.tscn`). Everything it sells is listed in `resources/meta_catalog.gd`, and all its state lives in `SaveData`.
 
+The hub has three tabs over one animated backdrop (`hub_backdrop.gd`). The hand-drawn pieces are in `hub_widgets.gd`.
+
+- **Home** is a cross-section of the ocean. Your station sits on the surface at night, and your diver hangs on its cable. Below them the water darkens through the sunlit, twilight and midnight zones, down to the Leviathan's eyes at 500 m. The depth scale marks the three titans (lit once you've reached them), your **last dive** and your **record**. A line above DESCEND names your next goal. Pressing DESCEND drops the diver down the cable before the run loads.
+- **Workshop** shows your diver on a lit pedestal, with a gear socket on each side; tap a socket to open its drawer. The four upgrades are pressure dials.
+- **Daily** shows the streak as a string of seven pearls, the salvage drone as a small sub whose tank fills over 12 hours, and a chest that glows and rattles when it's ready.
+- A red dot on a tab means something there is waiting: a reward to claim, or an upgrade you can afford.
+
 - **Salvage** is earned at the end of every dive. Your first dive each day pays +50%, and an ad can double the total on the results screen.
 - **Upgrades:** Hull, Damage, Speed and Magnet, 5 levels each, applied at the start of every dive.
 - **Gear:** one weapon-mod slot (Barbed Tips, Overclock Coil, Wide Bore) and one suit slot (Kelp Weave, Fin Suit, Lantern Suit). Buy an item once; tap it to equip or unequip.

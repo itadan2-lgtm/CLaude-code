@@ -11,7 +11,8 @@ const LEGACY_PATH := "user://save.cfg"
 const SCHEMA := 1
 const KEYS: Array[String] = ["salvage", "best_depth", "leviathan_kills", "upgrades", "owned_gear",
 	"equipped", "owned_divers", "diver", "streak_day", "streak_last", "streak_freezes", "afk_since",
-	"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today", "sound_on"]
+	"free_chest_day", "first_dive_day", "energy", "energy_since", "ad_day", "ads_today", "sound_on",
+	"last_depth", "dives"]
 const ENERGY_CAP := 5
 const ENERGY_REGEN := 1800.0  ## seconds per energy
 const AFK_CAP_HOURS := 12.0
@@ -38,6 +39,8 @@ var energy_since: float = 0.0  # time the next regen counts from
 var ad_day: int = -1
 var ads_today: Dictionary = {}
 var sound_on := true
+var last_depth: float = -1.0  ## -1 until the first dive
+var dives: int = 0
 var debug_time_offset: float = 0.0
 var path := PATH  ## tests point this somewhere else
 
@@ -78,6 +81,8 @@ func load_game() -> void:
 	ad_day = int(g.call("ad_day", -1))
 	ads_today = _names_dict(g.call("ads_today", {}), true)
 	sound_on = bool(g.call("sound_on", true))
+	last_depth = float(g.call("last_depth", -1.0))
+	dives = int(g.call("dives", 0))
 	_regen_energy()
 	Sfx.enabled = sound_on
 
@@ -162,6 +167,8 @@ func spend(amount: int) -> bool:
 func record_dive(depth: float, killed_leviathan: bool) -> bool:
 	var record := depth > best_depth + 0.5
 	best_depth = maxf(best_depth, depth)
+	last_depth = depth
+	dives += 1
 	if killed_leviathan:
 		leviathan_kills += 1
 	save()
